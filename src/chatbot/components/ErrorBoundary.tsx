@@ -72,7 +72,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               cursor: 'pointer',
             }}
           >
-            重试
+            再试一次 🔄
           </button>
         </div>
       );

@@ -10,6 +10,7 @@ import { useNavigate } from 'react-router-dom';
 import { useChatbotStore } from '../../chatbot/store/useChatbotStore';
 import { useAgentStore } from '../../chatbot/store/useAgentStore';
 import { useTrackingStore } from '../../tracking/store/useTrackingStore';
+import { useScaleStore } from '../../chatbot/store/useScaleStore';
 import { useAssessmentSummary } from './useAssessmentSummary';
 import { useTreatmentPlan } from './useTreatmentPlan';
 import {
@@ -61,9 +62,13 @@ export function useChatPageData() {
   const riskResult = useAgentStore((s) => s.riskResult);
   const messages = useAgentStore((s) => s.messages);
 
+  // ── 量表系统 ──
+  const pendingScalesCount = useScaleStore((s) => s.pendingScales.length);
+  const fetchPendingScales = useScaleStore((s) => s.fetchPendingScales);
+
   // ── Phase 3: 康复师推送数据 ──
-  const { assessment, loading: assessmentLoading } = useAssessmentSummary(patientId);
-  const { latestPlan, loading: planLoading } = useTreatmentPlan(patientId);
+  const { assessment, translatedAssessment, loading: assessmentLoading } = useAssessmentSummary(patientId);
+  const { latestPlan, translatedPlan, loading: planLoading } = useTreatmentPlan(patientId);
 
   // Phase D: 同步 API 数据到 ChildContext
   useEffect(() => {
@@ -239,9 +244,15 @@ export function useChatPageData() {
     return '对今天的建议有疑问？问小柱...';
   }, [finalScreeningData.isEmpty]);
 
+  // ── 初始化：加载待填量表 ──
+  useEffect(() => {
+    if (patientId) fetchPendingScales(patientId);
+  }, [patientId, fetchPendingScales]);
+
   // ── 导航副作用 ──
   const navigateToResult = useCallback(() => navigate('/result'), [navigate]);
   const navigateToTracking = useCallback(() => navigate('/tracking'), [navigate]);
+  const navigateToScales = useCallback(() => navigate('/scales'), [navigate]);
 
   // ── 回调 ──
   const handleQuickQuestion = useCallback(
@@ -261,19 +272,24 @@ export function useChatPageData() {
     llmAvailable,
     llmProcessing,
     messages,
+    // 量表
+    pendingScalesCount,
     // 打卡
     weeklyDays,
     // 评估数据
     finalScreeningData,
+    translatedAssessment,
     assessmentLoading,
     // Phase 3: 康复师推送数据
     treatmentPlan: latestPlan,
+    translatedPlan,
     planLoading,
     // 派生
     dynamicPlaceholder,
     // 导航
     navigateToResult,
     navigateToTracking,
+    navigateToScales,
     // 小柱建议（LLM 驱动）
     adviceLoading,
     displayAdvice,

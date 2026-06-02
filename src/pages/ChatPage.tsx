@@ -6,7 +6,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Send, Loader2, X } from 'lucide-react';
+import { Send, Loader2, X, ClipboardList, ChevronRight } from 'lucide-react';
 import { ChildProfileHeader } from '../components/assistant/ChildProfileHeader';
 import { XiaozhuGreeting } from '../components/assistant/XiaozhuGreeting';
 import { TodayActions } from '../components/assistant/TodayActions';
@@ -61,7 +61,7 @@ const ChatHistoryPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           {messages.length === 0 && !isBotTyping && (
             <div className="flex flex-col items-center justify-center py-16 text-[var(--text-muted)] gap-3">
               <span className="text-3xl">🦕</span>
-              <p className="text-sm font-bold text-[var(--text-secondary)]">暂无对话记录</p>
+              <p className="text-sm font-bold text-[var(--text-secondary)]">还没有消息哦，开始和小柱聊天吧 ✨</p>
               <p className="text-xs text-[var(--text-muted)]">在下方输入问题，小柱随时为你解答</p>
             </div>
           )}
@@ -89,6 +89,7 @@ export const ChatPage: React.FC = () => {
     weeklyDays,
     messages,
     finalScreeningData,
+    translatedAssessment,
     dynamicPlaceholder,
     llmAvailable,
     llmProcessing,
@@ -96,8 +97,11 @@ export const ChatPage: React.FC = () => {
     displayAdvice,
     displayTips,
     treatmentPlan,
+    translatedPlan,
+    pendingScalesCount,
     navigateToResult,
     navigateToTracking,
+    navigateToScales,
     handleQuickQuestion,
   } = useChatPageData();
 
@@ -111,8 +115,7 @@ export const ChatPage: React.FC = () => {
     if (!trimmed || disabled) return;
     setInputValue('');
     handleQuickQuestion(trimmed);
-    // 如果对话浮层未打开，发送后自动打开
-    if (!showChatPanel) setShowChatPanel(true);
+    // 不再自动弹出半屏浮层，改为在输入区下方内联显示回复
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -131,10 +134,32 @@ export const ChatPage: React.FC = () => {
         onQuickQuestionClick={handleQuickQuestion}
       />
 
+      {/* 量表入口卡片（P0）：待填量表提示 */}
+      {pendingScalesCount > 0 && (
+        <button
+          onClick={navigateToScales}
+          className="w-full flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 shadow-sm hover:shadow-md transition-all cursor-pointer group"
+        >
+          <div className="w-10 h-10 rounded-xl bg-amber-100 flex items-center justify-center flex-shrink-0">
+            <ClipboardList className="w-5 h-5 text-amber-600" />
+          </div>
+          <div className="flex-1 text-left">
+            <p className="text-sm font-extrabold text-amber-800">
+              康复师给您发了 <span className="text-amber-600">{pendingScalesCount}</span> 份量表
+            </p>
+            <p className="text-xs text-amber-600 font-medium mt-0.5">
+              点击去填写 →
+            </p>
+          </div>
+          <ChevronRight className="w-5 h-5 text-amber-400 group-hover:translate-x-0.5 transition-transform flex-shrink-0" />
+        </button>
+      )}
+
       {/* 快捷操作卡片 */}
       <TodayActions
         childName={patientName || undefined}
         treatmentPlan={treatmentPlan}
+        translatedPlan={translatedPlan}
         onViewTraining={navigateToTracking}
         onRecordChange={navigateToTracking}
       />
@@ -149,6 +174,7 @@ export const ChatPage: React.FC = () => {
           recommendation={finalScreeningData.recommendation}
           concerns={finalScreeningData.concerns}
           onViewFullReport={navigateToResult}
+          translatedAssessment={translatedAssessment}
         />
         <WeeklyCheckIn
           completedDays={weeklyDays.filter((d) => d.completed).length}
@@ -203,6 +229,37 @@ export const ChatPage: React.FC = () => {
             {welcomeContent}
           </div>
         </div>
+
+        {/* 内联回复区（P1-1）：不弹半屏，直接显示最近回复气泡 */}
+        {messages.length > 0 && !showChatPanel && (
+          <div className="flex-shrink-0 max-h-[180px] overflow-y-auto border-t border-[var(--border-light)] bg-[var(--bg-subtle)]/60">
+            <div className="px-4 py-2 space-y-2">
+              {messages.slice(-2).map((msg) => (
+                <div key={msg.id} className={`flex gap-2 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  {msg.role === 'bot' && (
+                    <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[var(--color-primary-light)] flex items-center justify-center text-xs border border-[var(--color-primary-border)]">
+                      🦕
+                    </span>
+                  )}
+                  <div className={`px-3 py-2 rounded-2xl text-xs leading-relaxed max-w-[75%] ${
+                    msg.role === 'bot'
+                      ? 'chat-bubble-bot'
+                      : 'chat-bubble-user'
+                  }`}>
+                    <p className="whitespace-pre-wrap break-words font-medium">
+                      {msg.text.length > 120 ? msg.text.slice(0, 120) + '...' : msg.text}
+                    </p>
+                  </div>
+                  {msg.role === 'user' && (
+                    <span className="flex-shrink-0 w-6 h-6 rounded-full bg-gradient-to-tr from-[var(--brand-600)] to-[var(--brand-800)] text-[var(--text-inverse)] flex items-center justify-center text-[10px] font-extrabold shadow-sm">
+                      家
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* 轻量输入区 — 替代 ChatWindow */}
         <div className="flex-shrink-0 px-4 py-3 border-t border-[var(--border-light)] bg-[var(--surface)]/90">

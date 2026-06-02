@@ -9,6 +9,7 @@ import React, { useState } from 'react';
 import { ClipboardList, Calendar, TrendingUp, Dumbbell, Loader2, User } from 'lucide-react';
 import { TrackingDashboard } from '../tracking/components/TrackingDashboard';
 import { DailyTrackingForm } from '../tracking/components/DailyTrackingForm';
+import { TranslatedPlanView } from '../components/assistant/TranslatedPlanView';
 import { useTrackingStore } from '../tracking/store/useTrackingStore';
 import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { AppLayout } from '../chatbot/components/AppLayout';
@@ -19,7 +20,7 @@ type TabType = 'prescription' | 'daily' | 'dashboard';
 /** 训练处方内容 — 从 GET /api/integration/plan/pending 拉取 */
 const TreatmentPrescription: React.FC = () => {
   const patientId = useChatbotStore((s) => s.patientId);
-  const { latestPlan, loading } = useTreatmentPlan(patientId);
+  const { latestPlan, translatedPlan, loading } = useTreatmentPlan(patientId);
 
   if (loading) {
     return (
@@ -66,23 +67,38 @@ const TreatmentPrescription: React.FC = () => {
         </div>
       </div>
 
-      {/* 处方内容 — Markdown 渲染 */}
-      <div className="rounded-2xl border border-[var(--border-light)] bg-white/80 p-5 shadow-sm">
-        <div
-          className="prose prose-sm max-w-none text-[var(--text-primary)] text-sm leading-relaxed whitespace-pre-wrap"
-          dangerouslySetInnerHTML={{
-            __html: latestPlan.plan_content
-              .replace(/^### (.+)$/gm, '<h3 class="text-base font-extrabold mt-4 mb-2 text-[var(--text-primary)]">$1</h3>')
-              .replace(/^## (.+)$/gm, '<h2 class="text-lg font-extrabold mt-5 mb-3 text-[var(--text-primary)]">$1</h2>')
-              .replace(/^# (.+)$/gm, '<h1 class="text-xl font-extrabold mt-6 mb-3 text-[var(--text-primary)]">$1</h1>')
-              .replace(/^- (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1</li>')
-              .replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1. $2</li>')
-              .replace(/\*\*(.+?)\*\*/g, '<strong class="font-extrabold text-[var(--text-primary)]">$1</strong>')
-              .replace(/\n\n/g, '<br/><br/>')
-              .replace(/\n/g, '<br/>'),
-          }}
+      {/* 处方内容 — Phase 6: 优先展示翻译后的家长友好版 */}
+      {translatedPlan ? (
+        <TranslatedPlanView
+          plan={translatedPlan}
+          therapistName={latestPlan.therapist_name || undefined}
+          createdAt={latestPlan.created_at}
         />
-      </div>
+      ) : (
+        /* Fallback: Markdown 原始渲染（无翻译时） */
+        <div className="rounded-2xl border border-[var(--border-light)] bg-white/80 p-5 shadow-sm">
+          <div
+            className="prose prose-sm max-w-none text-[var(--text-primary)] text-sm leading-relaxed whitespace-pre-wrap"
+            dangerouslySetInnerHTML={{
+              __html: latestPlan.plan_content
+                .replace(/^### (.+)$/gm, '<h3 class="text-base font-extrabold mt-4 mb-2 text-[var(--text-primary)]">$1</h3>')
+                .replace(/^## (.+)$/gm, '<h2 class="text-lg font-extrabold mt-5 mb-3 text-[var(--text-primary)]">$1</h2>')
+                .replace(/^# (.+)$/gm, '<h1 class="text-xl font-extrabold mt-6 mb-3 text-[var(--text-primary)]">$1</h1>')
+                .replace(/^- (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1</li>')
+                .replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1. $2</li>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong class="font-extrabold text-[var(--text-primary)]">$1</strong>')
+                .replace(/\n\n/g, '<br/><br/>')
+                .replace(/\n/g, '<br/>'),
+            }}
+          />
+          {/* 提示：翻译版本不可用 */}
+          <div className="mt-3 pt-3 border-t border-[var(--border-light)]">
+            <p className="text-[10px] text-[var(--text-muted)]">
+              ℹ️ 以上为康复师原始处方内容。翻译版本将在下次推送时自动生成。
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -131,7 +147,7 @@ export const TrackingPage: React.FC = () => {
       {/* 内容区域 */}
       {activeTab === 'prescription' && <TreatmentPrescription />}
       {activeTab === 'daily' && <DailyTrackingForm />}
-      {activeTab === 'dashboard' && <TrackingDashboard />}
+      {activeTab === 'dashboard' && <TrackingDashboard onGoToDaily={() => setActiveTab('daily')} />}
     </AppLayout>
   );
 };

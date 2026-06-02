@@ -87,7 +87,7 @@ npm install
 ```env
 DEEPSEEK_API_KEY=sk-your-key-here
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-v4-flash
 ```
 
 > `.env` 和 `server/data/` 已在 `.gitignore` 中，不会提交到仓库。

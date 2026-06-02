@@ -130,7 +130,7 @@ export const ScalesPage: React.FC = () => {
               {pendingScales.length === 0 ? (
                 <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
                   <ClipboardList className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-medium text-slate-700 mb-2">暂无待填量表</h3>
+                  <h3 className="text-lg font-medium text-slate-700 mb-2">还没有待填写的量表哦 ✨</h3>
                   <p className="text-sm text-slate-500">康复师下发量表后，会在这里显示</p>
                 </div>
               ) : (
@@ -190,7 +190,7 @@ export const ScalesPage: React.FC = () => {
               {completedScales.length === 0 ? (
                 <div className="bg-white rounded-2xl p-8 text-center border border-slate-100">
                   <CheckCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                  <h3 className="text-lg font-medium text-slate-700 mb-2">暂无已完成量表</h3>
+                  <h3 className="text-lg font-medium text-slate-700 mb-2">还没有已完成的量表哦 ✨</h3>
                   <p className="text-sm text-slate-500">填写量表后会在这里显示记录</p>
                 </div>
               ) : (

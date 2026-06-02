@@ -43,7 +43,7 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
           onClick={onCancel}
           className="mt-4 px-4 py-2 bg-white text-red-600 rounded-xl text-sm font-medium border border-red-200"
         >
-          返回
+          算了
         </button>
       </div>
     );

@@ -15,8 +15,8 @@ export interface XiaozhuGreetingProps {
 }
 
 const QUICK_QUESTIONS = [
-  { icon: ShieldCheck, text: '什么情况需要去医院？' },
-  { icon: Dumbbell, text: '今天应该做哪些训练？' },
+  { icon: ShieldCheck, text: '孩子脊柱问题什么情况需复查？' },
+  { icon: Dumbbell, text: '今天有哪些康复训练要做？' },
 ];
 
 export const XiaozhuGreeting: React.FC<XiaozhuGreetingProps> = ({

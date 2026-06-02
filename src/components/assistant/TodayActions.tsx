@@ -5,14 +5,16 @@
  */
 
 import React from 'react';
-import { ClipboardCheck, TrendingUp, Dumbbell } from 'lucide-react';
+import { ClipboardCheck, TrendingUp, Dumbbell, Clock } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
-import type { TreatmentPlan } from '../../pages/hooks/useTreatmentPlan';
+import type { TreatmentPlan, TranslatedPlan } from '../../pages/hooks/useTreatmentPlan';
 
 export interface TodayActionsProps {
   childName?: string;
   treatmentPlan?: TreatmentPlan | null;
+  /** Phase 6: 翻译后的家长友好版处方（优先使用） */
+  translatedPlan?: TranslatedPlan | null;
   onViewTraining?: () => void;
   onRecordChange?: () => void;
 }
@@ -20,22 +22,31 @@ export interface TodayActionsProps {
 export const TodayActions: React.FC<TodayActionsProps> = ({
   childName = '孩子',
   treatmentPlan,
+  translatedPlan,
   onViewTraining,
   onRecordChange,
 }) => {
-  // 训练卡片动态内容
-  const trainingTitle = treatmentPlan
-    ? '今日训练计划'
-    : '等待训练处方';
-  const trainingDesc = treatmentPlan
-    ? `康复师 ${treatmentPlan.therapist_name || ''} 已为孩子制定训练计划`
-    : '康复师正在为孩子制定个性化训练计划';
-  const trainingBtn = treatmentPlan ? '查看训练' : '查看详情';
+  // 训练卡片动态内容 — Phase 6: 优先使用翻译后的内容
+  const hasPlan = !!treatmentPlan;
+  const trainingTitle = translatedPlan
+    ? translatedPlan.parent_title
+    : hasPlan
+      ? '今日训练计划'
+      : '等待训练处方';
+  const trainingDesc = translatedPlan
+    ? translatedPlan.today_focus
+    : hasPlan
+      ? `康复师 ${treatmentPlan!.therapist_name || ''} 已为孩子制定训练计划`
+      : '康复师正在为孩子制定个性化训练计划';
+  const trainingBtn = '去看看 👀';
+
+  // 翻译后的时长信息
+  const translatedMinutes = translatedPlan?.estimated_minutes;
 
   const actions = [
     {
       id: 'training',
-      icon: treatmentPlan ? ClipboardCheck : Dumbbell,
+      icon: hasPlan ? ClipboardCheck : Dumbbell,
       title: trainingTitle,
       desc: trainingDesc,
       buttonText: trainingBtn,
@@ -43,6 +54,12 @@ export const TodayActions: React.FC<TodayActionsProps> = ({
       bgColor: 'bg-gradient-to-br from-[var(--color-primary-light)] to-white',
       iconColor: 'text-[var(--color-primary)] bg-[var(--color-primary-light)] border border-[var(--color-primary-border)]',
       onClick: onViewTraining,
+      extra: translatedMinutes ? (
+        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold mt-1 px-2 py-0.5 rounded-full bg-[var(--color-primary-light)] text-[var(--color-primary)]">
+          <Clock className="w-3 h-3" />
+          约{translatedMinutes}分钟
+        </span>
+      ) : null,
     },
     {
       id: 'record',
@@ -84,9 +101,13 @@ export const TodayActions: React.FC<TodayActionsProps> = ({
                 <h3 className="text-xs font-extrabold text-[var(--text-primary)] tracking-wide mb-1.5 leading-tight">
                   {action.title}
                 </h3>
-                <p className="text-[10px] text-[var(--text-secondary)] font-medium leading-relaxed mb-4">
+                <p className="text-[10px] text-[var(--text-secondary)] font-medium leading-relaxed mb-1">
                   {action.desc}
                 </p>
+                {'extra' in action && action.extra && (
+                  <div className="mb-3">{action.extra}</div>
+                )}
+                {!('extra' in action && action.extra) && <div className="mb-3" />}
               </div>
 
               <div className="w-full">

@@ -1,4 +1,4 @@
-const API_BASE = '/api';
+const API_BASE = '/api/integration';
 
 export interface Prescription {
   id: string;

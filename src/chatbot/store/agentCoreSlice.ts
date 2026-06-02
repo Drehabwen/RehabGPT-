@@ -4,71 +4,17 @@
  * 职责：初始化患者、对话步骤推进、分支选择、消息管理、风险评分
  */
 import { nanoid } from 'nanoid';
-import type { ChatMessage, Answers } from '../types';
+import type { ChatMessage } from '../types';
 import type { BranchId } from '../constants/branches';
 import { BRANCH_FLOWS, MAIN_MENU_STEP } from '../constants/branches';
 import { calculateRiskScore } from '../utils/riskCalculator';
-import {
-  getFollowupReminders,
-} from '../utils/followupStorage';
-import { buildWelcomeMessage } from '../prompts';
-import {
-  getPatientHistory,
-} from '../utils/agentChatService';
+import { getFollowupReminders } from '../utils/followupStorage';
+import { getPatientHistory } from '../utils/agentChatService';
 import type { AgentState, AgentToolId } from './agentTypes';
 import { BOT_TYPING_DELAYS } from './agentTypes';
-// Phase D: 结构化上下文初始化
 import { mapPendingScalesToContext, useChildContextStore } from '../../context';
 import { getPending as getPendingScales } from '../../services/scaleService';
-
-// ── 共享工具函数 ──
-
-export function appendBotMessages(
-  state: AgentState,
-  messages: string[],
-  imageUrl?: string,
-): ChatMessage[] {
-  return [
-    ...state.messages,
-    ...messages.map((text) => ({
-      id: nanoid(8),
-      role: 'bot' as const,
-      text,
-      timestamp: Date.now(),
-      ...(imageUrl ? { imageUrl } : {}),
-    })),
-  ];
-}
-
-function shouldSkipStep(
-  step: { skipCondition?: (answers: Answers) => boolean },
-  answers: Answers,
-): boolean {
-  if (step.skipCondition) return step.skipCondition(answers);
-  return false;
-}
-
-function findNextStepIndex(
-  flow: typeof BRANCH_FLOWS[BranchId],
-  currentIndex: number,
-  answers: Answers,
-): number {
-  let next = currentIndex + 1;
-  while (next < flow.length) {
-    if (!shouldSkipStep(flow[next], answers)) return next;
-    next++;
-  }
-  return next;
-}
-
-// ── 欢迎消息（兼容包装） ──
-function buildWelcomeMessageCompat(
-  patientName: string,
-  hasHistory: boolean,
-  hasDueReminder: boolean,
-): string[] {
-  return buildWelcomeMessage({ patientName, hasHistory, hasDueReminder });
-}
+import { appendBotMessages, findNextStepIndex, buildWelcomeMessageCompat } from './agentCoreSlice.helpers';
 
 // ── Slice 类型（本文件提供的 state + actions） ──
 export interface AgentCoreSlice {

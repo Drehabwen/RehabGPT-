@@ -5,10 +5,16 @@
  */
 
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Activity, Heart, Shield, AlertTriangle, TrendingUp, Calendar, CheckCircle } from 'lucide-react';
 import { useTrackingStore } from '../store/useTrackingStore';
 
-export const TrackingDashboard: React.FC = () => {
+interface TrackingDashboardProps {
+  onGoToDaily?: () => void;
+}
+
+export const TrackingDashboard: React.FC<TrackingDashboardProps> = ({ onGoToDaily }) => {
+  const navigate = useNavigate();
   const summary = useTrackingStore((s) => s.getSummary(7));
   const alerts = useTrackingStore((s) => s.getAlerts(true));
   const todayRecord = useTrackingStore((s) => s.getTodayRecord());
@@ -188,12 +194,18 @@ export const TrackingDashboard: React.FC = () => {
 
       {/* 快速入口 */}
       <div className="grid grid-cols-2 gap-3">
-        <button className="bg-white rounded-xl p-4 border border-slate-100 text-left hover:border-emerald-300 transition-colors">
+        <button
+          onClick={onGoToDaily}
+          className="bg-white rounded-xl p-4 border border-slate-100 text-left hover:border-emerald-300 transition-colors cursor-pointer"
+        >
           <Calendar size={20} className="text-emerald-500 mb-2" />
           <div className="text-sm font-medium text-slate-800">填写今日追踪</div>
           <div className="text-xs text-slate-400">2分钟完成</div>
         </button>
-        <button className="bg-white rounded-xl p-4 border border-slate-100 text-left hover:border-emerald-300 transition-colors">
+        <button
+          onClick={() => navigate('/result')}
+          className="bg-white rounded-xl p-4 border border-slate-100 text-left hover:border-emerald-300 transition-colors cursor-pointer"
+        >
           <TrendingUp size={20} className="text-blue-500 mb-2" />
           <div className="text-sm font-medium text-slate-800">查看详细报告</div>
           <div className="text-xs text-slate-400">本周汇总</div>

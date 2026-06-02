@@ -1,19 +1,22 @@
 /**
- * LLM Client — DeepSeek-compatible API (OpenAI SDK format)
+ * LLM Client — DeepSeek-compatible API (OpenAI SDK format).
  *
- * Supports:
- * - Non-streaming chat completions (POST /v1/chat/completions)
- * - Streaming chat completions (SSE)
+ * Public API:
+ *   chatCompletion()        — non-streaming
+ *   streamChatCompletion()  — SSE streaming (async generator)
+ *   generateSessionSummary()— conversation summarization
+ *   isConfigured()          — check if API key is set
  *
- * Configure via environment variables:
- * - DEEPSEEK_API_KEY  (required)
- * - DEEPSEEK_BASE_URL (default: https://api.deepseek.com)
- * - DEEPSEEK_MODEL    (default: deepseek-chat)
+ * Transport is handled by llmTransport.ts (raw HTTPS + optional proxy).
  */
+
+import { createProxyAgent, httpsRequest, httpsStreamRequest } from './llmTransport';
 
 const BASE_URL = process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com';
 const API_KEY = process.env.DEEPSEEK_API_KEY || '';
-const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
+const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-v4-flash';
+
+// ── Types ──
 
 export interface LLMMessage {
   role: 'system' | 'user' | 'assistant';
@@ -25,38 +28,55 @@ export interface LLMResponse {
   finishReason: string;
 }
 
-/**
- * Non-streaming chat completion.
- */
+// ── Helpers ──
+
+interface CompletionOptions {
+  temperature?: number;
+  maxTokens?: number;
+}
+
+function buildRequestBody(messages: LLMMessage[], options?: CompletionOptions, stream = false): string {
+  return JSON.stringify({
+    model: MODEL,
+    messages,
+    temperature: options?.temperature ?? 0.7,
+    max_tokens: options?.maxTokens ?? 1024,
+    stream,
+  });
+}
+
+function authHeaders(): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${API_KEY}`,
+  };
+}
+
+function requireApiKey(): void {
+  if (!API_KEY) throw new Error('DEEPSEEK_API_KEY not configured');
+}
+
+// ── Public API ──
+
+/** Non-streaming chat completion. */
 export async function chatCompletion(
   messages: LLMMessage[],
-  options?: { temperature?: number; maxTokens?: number },
+  options?: CompletionOptions,
 ): Promise<LLMResponse> {
-  if (!API_KEY) {
-    throw new Error('DEEPSEEK_API_KEY not configured');
-  }
+  requireApiKey();
 
-  const res = await fetch(`${BASE_URL}/v1/chat/completions`, {
+  const { status, body } = await httpsRequest(`${BASE_URL}/v1/chat/completions`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      temperature: options?.temperature ?? 0.7,
-      max_tokens: options?.maxTokens ?? 1024,
-      stream: false,
-    }),
+    headers: authHeaders(),
+    body: buildRequestBody(messages, options, false),
+    agent: createProxyAgent(BASE_URL),
   });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`LLM API error ${res.status}: ${errText}`);
+  if (status !== 200) {
+    throw new Error(`LLM API error ${status}: ${body}`);
   }
 
-  const data = (await res.json()) as {
+  const data = JSON.parse(body) as {
     choices: Array<{ message: { content: string }; finish_reason: string }>;
   };
 
@@ -66,48 +86,29 @@ export async function chatCompletion(
   };
 }
 
-/**
- * Streaming chat completion — yields content tokens via async generator.
- */
+/** Streaming chat completion — yields tokens via async generator. */
 export async function* streamChatCompletion(
   messages: LLMMessage[],
-  options?: { temperature?: number; maxTokens?: number },
+  options?: CompletionOptions,
 ): AsyncGenerator<string> {
-  if (!API_KEY) {
-    throw new Error('DEEPSEEK_API_KEY not configured');
-  }
+  requireApiKey();
 
-  const res = await fetch(`${BASE_URL}/v1/chat/completions`, {
+  const resp = await httpsStreamRequest(`${BASE_URL}/v1/chat/completions`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${API_KEY}`,
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages,
-      temperature: options?.temperature ?? 0.7,
-      max_tokens: options?.maxTokens ?? 1024,
-      stream: true,
-    }),
+    headers: authHeaders(),
+    body: buildRequestBody(messages, options, true),
+    agent: createProxyAgent(BASE_URL),
   });
 
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`LLM stream API error ${res.status}: ${errText}`);
+  if (resp.statusCode !== 200) {
+    let errBody = '';
+    for await (const chunk of resp) errBody += chunk.toString();
+    throw new Error(`LLM stream API error ${resp.statusCode}: ${errBody}`);
   }
 
-  const reader = res.body?.getReader();
-  if (!reader) throw new Error('No response body');
-
-  const decoder = new TextDecoder();
   let buffer = '';
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-
-    buffer += decoder.decode(value, { stream: true });
+  for await (const chunk of resp) {
+    buffer += chunk.toString();
     const lines = buffer.split('\n');
     buffer = lines.pop() || '';
 
@@ -121,17 +122,17 @@ export async function* streamChatCompletion(
         const parsed = JSON.parse(data);
         const delta = parsed.choices?.[0]?.delta?.content;
         if (delta) yield delta;
-      } catch {
-        // skip unparseable chunks
-      }
+      } catch { /* skip unparseable chunks */ }
     }
   }
 }
 
-/** Check if the LLM API is configured and reachable. */
+/** Check if the LLM API is configured. */
 export function isConfigured(): boolean {
   return API_KEY.length > 0;
 }
+
+// ── Higher-level helpers ──
 
 /**
  * Generate a concise session summary from conversation messages.
