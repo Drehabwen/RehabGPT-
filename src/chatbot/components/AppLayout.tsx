@@ -70,9 +70,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
             </div>
           )}
 
-          {/* 内容区 */}
+          {/* 内容区 — page-enter 实现页面切换过渡动画 */}
           <div
-            className={`${
+            className={`page-enter ${
               disableScroll ? '' : ''
             } ${contentClassName}`}
           >

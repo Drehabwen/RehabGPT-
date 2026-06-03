@@ -1,6 +1,5 @@
 import type { ChildContext } from '../model/types';
-import { classifyIntent } from '../memory/intentRouter';
-import { buildDynamicSystemPrompt, buildUserMessage } from './injectionEngine';
+import { buildSystemPrompt } from './injectionEngine';
 import { createContextSnapshot, type ContextAssembly, type ContextSnapshot } from './contextSnapshot';
 
 function buildStructuredTaskBlock(snapshot: ContextSnapshot): string {
@@ -25,31 +24,15 @@ function buildStructuredTaskBlock(snapshot: ContextSnapshot): string {
   return `【当前结构化任务】\n${lines.join('\n')}`;
 }
 
-function appendStructuredContext(systemPrompt: string, snapshot: ContextSnapshot): string {
-  const blocks = [systemPrompt];
-  const taskBlock = buildStructuredTaskBlock(snapshot);
-  if (taskBlock) blocks.push(taskBlock);
-
-  if (snapshot.safety.redFlags.length > 0) {
-    blocks.push(`【安全提醒】\n${snapshot.safety.redFlags.join('；')}。回复末尾提醒家长联系康复师。`);
-  }
-
-  return blocks.join('\n\n');
-}
-
 export function assembleFreeChatContext(text: string, ctx: ChildContext): ContextAssembly {
-  const intent = classifyIntent(text);
   const snapshot = createContextSnapshot(ctx);
-  const systemPrompt = appendStructuredContext(
-    buildDynamicSystemPrompt(intent.primary, ctx),
-    snapshot,
-  );
+  const systemPrompt = buildSystemPrompt(ctx, 'chat');
 
   return {
-    intent: intent.primary,
+    intent: 'chat',
     snapshot,
     systemPrompt,
-    userMessage: buildUserMessage(text, intent.primary),
+    userMessage: text, // 直接透传用户输入，不做包装
   };
 }
 

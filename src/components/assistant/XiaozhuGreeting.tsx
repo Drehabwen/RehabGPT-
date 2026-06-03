@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { ShieldCheck, Dumbbell } from 'lucide-react';
+import { ShieldCheck, Dumbbell, Clock, AlertTriangle } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 
@@ -17,6 +17,8 @@ export interface XiaozhuGreetingProps {
 const QUICK_QUESTIONS = [
   { icon: ShieldCheck, text: '孩子脊柱问题什么情况需复查？' },
   { icon: Dumbbell, text: '今天有哪些康复训练要做？' },
+  { icon: Clock, text: '支具每天要戴多久？' },
+  { icon: AlertTriangle, text: '孩子运动时要注意什么？' },
 ];
 
 export const XiaozhuGreeting: React.FC<XiaozhuGreetingProps> = ({
@@ -44,8 +46,8 @@ export const XiaozhuGreeting: React.FC<XiaozhuGreetingProps> = ({
         </div>
       </div>
 
-      {/* 快捷问题 - 完美复用组件库 Button 胶囊标签 */}
-      <div className="mt-4 flex flex-wrap gap-2">
+      {/* 快捷问题 - 完美复用组件库 Button 胶囊标签，2×2 网格布局 */}
+      <div className="mt-4 grid grid-cols-2 gap-2">
         {QUICK_QUESTIONS.map((q, i) => {
           const Icon = q.icon;
           return (

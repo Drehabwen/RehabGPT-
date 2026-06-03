@@ -5,7 +5,8 @@
  */
 
 import React, { useState, useEffect } from 'react';
-import { ClipboardList, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ClipboardList, CheckCircle, Clock, AlertCircle, FileText } from 'lucide-react';
 import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { useScaleStore } from '../chatbot/store/useScaleStore';
 import { ScaleForm } from '../chatbot/components/ScaleForm';
@@ -16,6 +17,7 @@ import type { PendingScale } from '../api/scaleApi';
 type TabType = 'pending' | 'completed';
 
 export const ScalesPage: React.FC = () => {
+  const navigate = useNavigate();
   const patientId = useChatbotStore((s) => s.patientId);
   const patientName = useChatbotStore((s) => s.patientName);
 
@@ -234,6 +236,15 @@ export const ScalesPage: React.FC = () => {
                   })}
                 </div>
               )}
+
+              {/* P2-7: 查看报告入口 */}
+              <button
+                onClick={() => navigate('/result')}
+                className="mt-4 flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-slate-200 bg-white text-slate-600 font-bold text-sm transition-all hover:bg-slate-50 active:scale-[0.98] cursor-pointer shadow-sm"
+              >
+                <FileText size={16} />
+                查看报告 →
+              </button>
             </>
           )}
         </>

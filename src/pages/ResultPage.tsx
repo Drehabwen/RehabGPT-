@@ -29,6 +29,7 @@ import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { useAssessmentSummary } from './hooks/useAssessmentSummary';
 import { useScaleResultsByPatient } from './hooks/useScaleResultsByPatient';
 import { useTreatmentPlan } from './hooks/useTreatmentPlan';
+import { useScaleStore } from '../chatbot/store/useScaleStore';
 import { AppLayout } from '../chatbot/components/AppLayout';
 import type { ScaleResultRecord } from '../services/scaleService';
 import type { AssessmentSummary, TreatmentPlan } from '../services/types';
@@ -98,7 +99,7 @@ function formatDate(dateStr: string): string {
 const AssessmentCard: React.FC<{
   assessment: AssessmentSummary;
 }> = ({ assessment }) => {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(true);
   const level = assessment.risk_level;
   const borderColor = riskBorderColor(level);
   const badgeColor = riskBadgeColors(level);
@@ -442,6 +443,65 @@ const PlanCard: React.FC<{
   );
 };
 
+// ── Collapsible section wrapper ──
+/**
+ * 可折叠的分组容器，用于将次要内容默认收起。
+ * - count > 0 ⇒ 点击展开后显示子内容
+ * - count === 0 ⇒ 展开后显示 emptyMessage 温暖的引导文案
+ */
+const CollapsibleSection: React.FC<{
+  title: string;
+  accentColor: string;
+  count: number;
+  defaultOpen?: boolean;
+  emptyMessage?: string;
+  children: React.ReactNode;
+}> = ({ title, accentColor, count, defaultOpen = false, emptyMessage, children }) => {
+  const [open, setOpen] = useState(count > 0 ? defaultOpen : false);
+  const accentColors: Record<string, string> = {
+    blue: 'bg-blue-500',
+    violet: 'bg-violet-500',
+    emerald: 'bg-emerald-500',
+  };
+  const dotColor = accentColors[accentColor] || 'bg-slate-500';
+
+  return (
+    <section>
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="flex items-center gap-2 w-full mb-3 select-none cursor-pointer group"
+      >
+        <span className={`w-1 h-4 rounded-full ${dotColor} inline-block`} />
+        <h2 className="text-sm font-extrabold text-slate-700">{title}</h2>
+        {count > 0 && (
+          <span className="text-[11px] text-slate-400 font-medium">({count})</span>
+        )}
+        <span className="ml-auto flex items-center gap-1 text-xs text-slate-400 group-hover:text-slate-600 transition-colors">
+          {open ? (
+            <>
+              收起 <ChevronUp size={14} />
+            </>
+          ) : (
+            <>
+              展开查看 <ChevronDown size={14} />
+            </>
+          )}
+        </span>
+      </button>
+      {open && (
+        count > 0 ? children : (
+          emptyMessage ? (
+            <div className="text-center py-8 bg-slate-50/60 rounded-2xl border border-slate-100/80">
+              <p className="text-sm text-slate-400 leading-relaxed">{emptyMessage}</p>
+            </div>
+          ) : null
+        )
+      )}
+    </section>
+  );
+};
+
 // ── Main component ──
 
 export const ResultPage: React.FC = () => {
@@ -453,6 +513,8 @@ export const ResultPage: React.FC = () => {
   const { assessment, loading: assessmentLoading } = useAssessmentSummary(patientId);
   const { results: scaleResults, loading: scaleLoading } = useScaleResultsByPatient(patientId);
   const { plans, loading: planLoading } = useTreatmentPlan(patientId);
+
+  const pendingScales = useScaleStore((s) => s.pendingScales);
 
   const loading = assessmentLoading || scaleLoading || planLoading;
   const hasData = assessment || scaleResults.length > 0 || plans.length > 0;
@@ -474,13 +536,14 @@ export const ResultPage: React.FC = () => {
             <Stethoscope className="w-8 h-8" />
           </div>
           <h2 className="text-base font-extrabold text-slate-700 mb-2">
-            还没有报告与处方
+            {patientName ? `${patientName}的报告处方` : '还没有报告与处方'}
           </h2>
           <p className="text-sm text-slate-400 mb-6 max-w-xs leading-relaxed">
-            康复师还没有发来评估报告哦，完成评估后这里就会有结果啦{' '}
-            <span role="img" aria-label="sparkles">
-              ✨
-            </span>
+            {patientName
+              ? `${patientName} 还没有收到康复师的评估报告哦，完成评估后这里就会有结果啦`
+              : '康复师还没有发来评估报告哦，完成评估后这里就会有结果啦'
+            }{' '}
+            <span role="img" aria-label="sparkles">✨</span>
           </p>
           <button
             onClick={() => navigate('/chat')}
@@ -495,57 +558,66 @@ export const ResultPage: React.FC = () => {
       {/* Data sections */}
       {!loading && hasData && (
         <div className="space-y-5">
-          {/* ── Section: 评估摘要 ── */}
+          {/* ── Section: 最新评估摘要（Hero） ── */}
           {assessment && (
-            <section>
-              <div className="flex items-center gap-2 mb-3 select-none">
+            <section className="relative">
+              {/* 高亮装饰线 */}
+              <div className="absolute -left-1 top-0 bottom-0 w-1 bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-500 rounded-full opacity-60" />
+              <div className="flex items-center gap-2 mb-3 ml-2 select-none">
                 <span className="w-1 h-4 rounded-full bg-emerald-500 inline-block" />
-                <h2 className="text-sm font-extrabold text-slate-700">
-                  评估摘要
+                <h2 className="text-sm font-extrabold text-slate-800">
+                  最新评估摘要
                 </h2>
-              </div>
-              <AssessmentCard assessment={assessment} />
-            </section>
-          )}
-
-          {/* ── Section: 量表结果 ── */}
-          {scaleResults.length > 0 && (
-            <section>
-              <div className="flex items-center gap-2 mb-3 select-none">
-                <span className="w-1 h-4 rounded-full bg-blue-500 inline-block" />
-                <h2 className="text-sm font-extrabold text-slate-700">
-                  量表结果
-                </h2>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  ({scaleResults.length})
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200">
+                  最重要
                 </span>
               </div>
-              <div className="space-y-3">
-                {scaleResults.map((result) => (
-                  <ScaleResultCard key={result.task_id} result={result} />
-                ))}
+              <div className="ml-1">
+                <AssessmentCard assessment={assessment} />
               </div>
             </section>
           )}
 
-          {/* ── Section: 运动处方 ── */}
-          {plans.length > 0 && (
-            <section>
-              <div className="flex items-center gap-2 mb-3 select-none">
-                <span className="w-1 h-4 rounded-full bg-violet-500 inline-block" />
-                <h2 className="text-sm font-extrabold text-slate-700">
-                  运动处方
-                </h2>
-                <span className="text-[11px] text-slate-400 font-medium">
-                  ({plans.length})
-                </span>
-              </div>
-              <div className="space-y-3">
-                {plans.map((plan) => (
-                  <PlanCard key={plan.plan_id} plan={plan} />
-                ))}
-              </div>
-            </section>
+          {/* ── Section: 最近量表结果（默认收起） ── */}
+          <CollapsibleSection
+            title="最近量表结果"
+            accentColor="blue"
+            count={scaleResults.length}
+            defaultOpen={false}
+            emptyMessage="还没有完成过量表评估哦，康复师分配量表后在这里查看结果 ✨"
+          >
+            <div className="space-y-3">
+              {scaleResults.map((result) => (
+                <ScaleResultCard key={result.task_id} result={result} />
+              ))}
+            </div>
+          </CollapsibleSection>
+
+          {/* ── Section: 康复师处方（默认收起） ── */}
+          <CollapsibleSection
+            title="康复师处方"
+            accentColor="violet"
+            count={plans.length}
+            defaultOpen={false}
+            emptyMessage="康复师正在为您制定个性化的训练计划，完成后将自动推送到这里"
+          >
+            <div className="space-y-3">
+              {plans.map((plan) => (
+                <PlanCard key={plan.plan_id} plan={plan} />
+              ))}
+            </div>
+          </CollapsibleSection>
+
+          {/* P2-7: 待填量表入口 */}
+          {pendingScales.length > 0 && (
+            <button
+              type="button"
+              onClick={() => navigate('/scales')}
+              className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-700 font-bold text-sm transition-all hover:bg-amber-100 active:scale-[0.98] cursor-pointer shadow-sm"
+            >
+              <ClipboardCheck size={16} />
+              去填写量表（{pendingScales.length} 份待填）→
+            </button>
           )}
 
           {/* ── Bottom action buttons ── */}

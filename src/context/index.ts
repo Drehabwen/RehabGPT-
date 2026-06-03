@@ -38,8 +38,7 @@ export {
 
 // Injection engine
 export {
-  buildDynamicSystemPrompt,
-  buildUserMessage,
+  buildSystemPrompt,
 } from './engine/injectionEngine';
 
 // Extraction service

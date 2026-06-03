@@ -1,7 +1,7 @@
 /** Daily tracking form — 2-minute, 4-step form. */
 
-import React, { useState } from 'react';
-import { Activity, Heart, Shield, AlertTriangle, Send } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Activity, Heart, Shield, AlertTriangle, Send, Flame } from 'lucide-react';
 import { useTrackingStore } from '../store/useTrackingStore';
 import { TrackPainStep } from './TrackPainStep';
 import { TrackExerciseStep } from './TrackExerciseStep';
@@ -18,6 +18,31 @@ const STEPS = [
 export const DailyTrackingForm: React.FC = () => {
   const submitDaily = useTrackingStore((s) => s.submitDaily);
   const todayRecord = useTrackingStore((s) => s.getTodayRecord());
+  const dailyRecords = useTrackingStore((s) => s.dailyRecords);
+
+  // P2-4: 计算连续打卡天数
+  const streakDays = useMemo(() => {
+    const safeRecords = dailyRecords || [];
+    if (safeRecords.length === 0) return 0;
+    const dates = safeRecords
+      .map((r) => r.date)
+      .filter(Boolean)
+      .sort()
+      .reverse();
+    let count = 0;
+    const today = new Date();
+    for (let i = 0; i < dates.length; i++) {
+      const expected = new Date(today);
+      expected.setDate(expected.getDate() - i);
+      const expectedStr = expected.toISOString().split('T')[0];
+      if (dates[i] === expectedStr) {
+        count++;
+      } else {
+        break;
+      }
+    }
+    return count;
+  }, [dailyRecords]);
 
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -43,15 +68,27 @@ export const DailyTrackingForm: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  // ── Already submitted today ──
+  // ── Already submitted today — celebration view ──
   if (todayRecord) {
     return (
-      <div className="bg-emerald-50 rounded-2xl p-6 text-center">
-        <div className="w-16 h-16 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-4">
-          <Activity className="w-8 h-8 text-emerald-600" />
-        </div>
-        <h3 className="text-lg font-semibold text-emerald-800 mb-2">今日追踪已完成</h3>
-        <p className="text-sm text-emerald-600">感谢您的记录，康复师会查看您的数据</p>
+      <div className="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-6 text-center border border-emerald-200 celebration-bounce">
+        {/* 🎉 庆祝表情 */}
+        <div className="text-5xl mb-3 celebration-emoji">🎉</div>
+        <h3 className="text-lg font-extrabold text-emerald-800 mb-1">
+          太棒了！今天的打卡完成啦
+        </h3>
+        <p className="text-sm text-emerald-600 font-medium">
+          感谢您的记录，康复师会查看您的数据
+        </p>
+
+        {/* 连续打卡天数 */}
+        {streakDays > 0 && (
+          <div className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-100 rounded-full text-sm font-bold text-emerald-700">
+            <Flame className="w-4 h-4 text-orange-500" />
+            已连续打卡 {streakDays} 天
+          </div>
+        )}
+
         <div className="mt-4 text-xs text-emerald-500">
           提交时间：{new Date(todayRecord.createdAt).toLocaleString('zh-CN')}
         </div>

@@ -107,6 +107,20 @@ export const ChatPage: React.FC = () => {
 
   const [inputValue, setInputValue] = useState('');
   const [showChatPanel, setShowChatPanel] = useState(false);
+  const [showOnboarding, setShowOnboarding] = useState(false);
+
+  // P2-2: 首次使用新手引导
+  useEffect(() => {
+    const seen = localStorage.getItem('xiaozhu_onboarding_seen');
+    if (!seen) {
+      setShowOnboarding(true);
+    }
+  }, []);
+
+  const dismissOnboarding = () => {
+    setShowOnboarding(false);
+    localStorage.setItem('xiaozhu_onboarding_seen', 'true');
+  };
 
   const disabled = useAgentStore((s) => s.isBotTyping) || llmProcessing;
 
@@ -226,6 +240,40 @@ export const ChatPage: React.FC = () => {
         {/* 卡片区 — 可滚动 */}
         <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar">
           <div className="px-4 pt-3">
+            {/* P2-2: 首次使用新手引导横幅 */}
+            {showOnboarding && (
+              <div className="mb-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 p-4 animate-fade-in">
+                <div className="flex items-start gap-3">
+                  <span className="text-2xl flex-shrink-0">👋</span>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-extrabold text-emerald-800 mb-2">
+                      欢迎来到小柱！
+                    </p>
+                    <ul className="space-y-1">
+                      <li className="text-xs text-emerald-700 flex items-start gap-1.5">
+                        <span className="text-emerald-500 flex-shrink-0">•</span>
+                        <span><strong>问小柱：</strong>在下面输入问题，小柱会帮你解答</span>
+                      </li>
+                      <li className="text-xs text-emerald-700 flex items-start gap-1.5">
+                        <span className="text-emerald-500 flex-shrink-0">•</span>
+                        <span><strong>训练打卡：</strong>记录孩子每天的康复训练</span>
+                      </li>
+                      <li className="text-xs text-emerald-700 flex items-start gap-1.5">
+                        <span className="text-emerald-500 flex-shrink-0">•</span>
+                        <span><strong>报告处方：</strong>查看康复师发的评估报告和训练计划</span>
+                      </li>
+                    </ul>
+                    <button
+                      onClick={dismissOnboarding}
+                      className="mt-3 px-4 py-1.5 bg-emerald-600 text-white text-xs font-bold rounded-full hover:bg-emerald-700 transition-colors shadow-sm"
+                    >
+                      知道了
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {welcomeContent}
           </div>
         </div>
@@ -287,13 +335,14 @@ export const ChatPage: React.FC = () => {
             </button>
           </div>
 
-          {/* 继续上次对话 入口 */}
+          {/* P2-3: 继续上次对话 — 胶囊按钮 */}
           {messages.length > 0 && (
             <button
               onClick={() => setShowChatPanel(true)}
-              className="mt-2.5 w-full text-center text-xs font-bold text-[var(--text-muted)] hover:text-[var(--color-primary)] transition-colors cursor-pointer py-1"
+              className="flex items-center justify-center gap-2 px-4 py-2 bg-white border border-slate-200 rounded-full text-xs font-semibold text-slate-600 hover:bg-slate-50 shadow-sm mx-auto mt-2.5 transition-all cursor-pointer"
             >
-              💬 继续上次对话 →
+              💬 继续上次对话（{messages.length}条消息）
+              <ChevronRight size={14} />
             </button>
           )}
         </div>

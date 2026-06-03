@@ -118,9 +118,13 @@ export const TrackingPage: React.FC = () => {
       title="训练与追踪"
       backPath="/chat"
       headerRight={
-        <span className="text-xs text-[var(--text-muted)]">
-          {todayRecord ? '今日已汇报' : '今日未汇报'}
-        </span>
+        todayRecord ? (
+          <span className="text-xs text-[var(--text-muted)]">今日已汇报</span>
+        ) : (
+          <button onClick={() => setActiveTab('daily')} className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full">
+            去打卡 →
+          </button>
+        )
       }
     >
       {/* Tab 切换 */}

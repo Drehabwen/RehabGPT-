@@ -85,7 +85,16 @@ export const TrackingDashboard: React.FC<TrackingDashboardProps> = ({ onGoToDail
 
       {/* 7天趋势 */}
       <div className="bg-white rounded-2xl p-6 border border-slate-100">
-        <h3 className="text-lg font-semibold text-slate-800 mb-4">7天趋势</h3>
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-semibold text-slate-800">7天趋势</h3>
+          {/* P2-7: 查看最新报告 */}
+          <button
+            onClick={() => navigate('/result')}
+            className="text-xs font-semibold text-emerald-600 hover:text-emerald-700 transition-colors flex items-center gap-1"
+          >
+            查看最新报告 →
+          </button>
+        </div>
         
         {/* 疼痛趋势 */}
         <div className="mb-6">
