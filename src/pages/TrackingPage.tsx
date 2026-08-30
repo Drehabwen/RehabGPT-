@@ -91,10 +91,12 @@ const TreatmentPrescription: React.FC = () => {
                 .replace(/\n/g, '<br/>'),
             }}
           />
-          {/* 提示：翻译版本不可用 */}
+          {/* 提示：翻译版本不可用 — Phase 6: 检测 translated_plan_content */}
           <div className="mt-3 pt-3 border-t border-[var(--border-light)]">
             <p className="text-[10px] text-[var(--text-muted)]">
-              ℹ️ 以上为康复师原始处方内容。翻译版本将在下次推送时自动生成。
+              {latestPlan.translated_plan_content
+                ? 'ℹ️ 翻译内容正在加载中，请稍后刷新页面查看。'
+                : 'ℹ️ 以上为康复师原始处方内容。翻译版本将在下次推送时自动生成。'}
             </p>
           </div>
         </div>

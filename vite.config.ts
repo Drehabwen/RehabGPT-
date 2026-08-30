@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     port: 5175,
+    strictPort: true,
     proxy: {
       // /api/chatbot 必须在 /api/integration 之前（Vite 从上到下匹配）
       '/api/chatbot': {

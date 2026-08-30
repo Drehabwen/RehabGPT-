@@ -12,14 +12,16 @@
  * - GET /api/integration/plan/pending/{patientId}
  */
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
   ClipboardCheck,
   Activity,
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
+  Heart,
   HeartPulse,
   MessageCircle,
   Calendar,
@@ -32,7 +34,7 @@ import { useTreatmentPlan } from './hooks/useTreatmentPlan';
 import { useScaleStore } from '../chatbot/store/useScaleStore';
 import { AppLayout } from '../chatbot/components/AppLayout';
 import type { ScaleResultRecord } from '../services/scaleService';
-import type { AssessmentSummary, TreatmentPlan } from '../services/types';
+import type { AssessmentSummary, TreatmentPlan, TranslatedPlan } from '../services/types';
 
 // ── Helpers ──
 
@@ -375,6 +377,16 @@ const PlanCard: React.FC<{
     }
   })();
 
+  // Phase 6: Parse translated_plan_content for parent-friendly version
+  const translatedPlan = useMemo<TranslatedPlan | null>(() => {
+    if (!plan.translated_plan_content) return null;
+    try {
+      return JSON.parse(plan.translated_plan_content) as TranslatedPlan;
+    } catch {
+      return null;
+    }
+  }, [plan.translated_plan_content]);
+
   return (
     <div className="rounded-2xl bg-white border border-slate-100 shadow-sm overflow-hidden transition-all">
       <div className="p-4">
@@ -402,22 +414,134 @@ const PlanCard: React.FC<{
           </span>
         </div>
 
-        {/* Plan content preview (strip Markdown for preview) */}
+        {/* Plan content preview — Phase 6: show translated title when available */}
         <p className="text-xs text-slate-600 leading-relaxed mt-2 line-clamp-2">
-          {plan.plan_content
-            ? plan.plan_content.replace(/[#*_`>-]/g, '').trim().slice(0, 120) +
-              (plan.plan_content.length > 120 ? '...' : '')
-            : '暂无内容'}
+          {translatedPlan
+            ? `${translatedPlan.parent_title} — ${translatedPlan.today_focus}`
+            : plan.plan_content
+              ? plan.plan_content.replace(/[#*_`>-]/g, '').trim().slice(0, 120) +
+                (plan.plan_content.length > 120 ? '...' : '')
+              : '暂无内容'}
         </p>
 
-        {/* Expandable full plan */}
+        {/* Expandable full plan — Phase 6: translated version when available */}
         {expanded && (
           <div className="mt-3 pt-3 border-t border-slate-100">
-            <div className="rounded-xl bg-slate-50 p-3">
-              <pre className="text-xs text-slate-600 whitespace-pre-wrap font-sans leading-relaxed">
-                {plan.plan_content || '暂无内容'}
-              </pre>
-            </div>
+            {translatedPlan ? (
+              <div className="space-y-4">
+                {/* Title & focus */}
+                <div className="rounded-xl bg-violet-50 p-3">
+                  <h4 className="text-sm font-extrabold text-slate-800">{translatedPlan.parent_title}</h4>
+                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{translatedPlan.today_focus}</p>
+                  {translatedPlan.estimated_minutes > 0 && (
+                    <p className="text-xs text-slate-500 mt-1 font-medium">预计 {translatedPlan.estimated_minutes} 分钟</p>
+                  )}
+                </div>
+
+                {/* Exercise cards */}
+                {translatedPlan.exercises.map((exercise, i) => (
+                  <div key={i} className="rounded-xl bg-slate-50 p-3">
+                    <h5 className="text-sm font-extrabold text-slate-800">{i + 1}. {exercise.name}</h5>
+                    <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{exercise.purpose}</p>
+
+                    {exercise.how_to_do.length > 0 && (
+                      <div className="mt-2">
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">怎么做</p>
+                        <ol className="mt-1 space-y-0.5">
+                          {exercise.how_to_do.map((step, j) => (
+                            <li key={j} className="text-xs text-slate-700 flex items-start gap-1.5">
+                              <span className="font-extrabold text-violet-600 flex-shrink-0">{j + 1}.</span>
+                              <span className="leading-relaxed">{step}</span>
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+
+                    {/* Dosage badges */}
+                    {exercise.dosage && (
+                      <div className="flex flex-wrap gap-1.5 mt-2">
+                        {exercise.dosage.sets && (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+                            {exercise.dosage.sets}
+                          </span>
+                        )}
+                        {exercise.dosage.reps && (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                            {exercise.dosage.reps}
+                          </span>
+                        )}
+                        {exercise.dosage.frequency && (
+                          <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                            {exercise.dosage.frequency}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Cautions */}
+                    {exercise.cautions.length > 0 && (
+                      <div className="mt-2 p-2.5 bg-amber-50 rounded-lg border border-amber-100">
+                        <p className="text-[10px] font-extrabold text-amber-700 flex items-center gap-1">
+                          <AlertTriangle className="w-3 h-3" />
+                          注意事项
+                        </p>
+                        <ul className="mt-1 space-y-0.5">
+                          {exercise.cautions.map((caution, j) => (
+                            <li key={j} className="text-[11px] text-amber-800 flex items-start gap-1.5">
+                              <span className="flex-shrink-0 mt-0.5">•</span>
+                              <span>{caution}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {/* Stop conditions */}
+                {translatedPlan.stop_conditions.length > 0 && (
+                  <div className="rounded-xl bg-red-50 p-3 border border-red-100">
+                    <p className="text-[10px] font-extrabold text-red-700 flex items-center gap-1">
+                      <AlertTriangle className="w-3 h-3" />
+                      什么情况下要停止训练？
+                    </p>
+                    <ul className="mt-1.5 space-y-0.5">
+                      {translatedPlan.stop_conditions.map((cond, i) => (
+                        <li key={i} className="text-[11px] text-red-800 flex items-start gap-1.5">
+                          <span className="flex-shrink-0 mt-0.5">•</span>
+                          <span>{cond}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Contact therapist */}
+                {translatedPlan.contact_therapist_when.length > 0 && (
+                  <div className="rounded-xl bg-blue-50 p-3 border border-blue-100">
+                    <p className="text-[10px] font-extrabold text-blue-700 flex items-center gap-1">
+                      <Heart className="w-3 h-3" />
+                      什么时候要联系康复师？
+                    </p>
+                    <ul className="mt-1.5 space-y-0.5">
+                      {translatedPlan.contact_therapist_when.map((item, i) => (
+                        <li key={i} className="text-[11px] text-blue-800 flex items-start gap-1.5">
+                          <span className="flex-shrink-0 mt-0.5">•</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="rounded-xl bg-slate-50 p-3">
+                <pre className="text-xs text-slate-600 whitespace-pre-wrap font-sans leading-relaxed">
+                  {plan.plan_content || '暂无内容'}
+                </pre>
+              </div>
+            )}
           </div>
         )}
 

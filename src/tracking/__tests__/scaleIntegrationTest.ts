@@ -9,7 +9,7 @@
  * 5. 验证数据一致性
  */
 
-const BASE_URL = 'http://localhost:8002';
+const BASE_URL = 'http://localhost:8000';
 
 // ── 测试配置 ──
 
