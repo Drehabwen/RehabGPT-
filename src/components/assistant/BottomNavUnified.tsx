@@ -1,7 +1,7 @@
 /**
  * BottomNavUnified — 家长端底部 3 栏导航（固定悬浮胶囊）
  *
- * 首页 | 训练打卡 | 评估报告
+ * 首页 | 训练打卡 | 报告处方
  *
  * 自驱动路由：使用 useNavigate + useLocation，无需外部回调
  * 固定悬浮于视口底部，不占内容流高度
@@ -10,6 +10,7 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutDashboard, ClipboardCheck, FileText } from 'lucide-react';
+import { useScaleStore } from '../../chatbot/store/useScaleStore';
 
 const TABS = [
   {
@@ -26,7 +27,7 @@ const TABS = [
   },
   {
     id: 'result',
-    label: '评估报告',
+    label: '报告处方',
     icon: FileText,
     path: '/result',
   },
@@ -35,6 +36,9 @@ const TABS = [
 export const BottomNavUnified: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // P1-5: 检查是否有待填量表，在"报告处方"tab 上显示红点角标
+  const pendingCount = useScaleStore((s) => s.pendingScales.length);
 
   const activeTab = (() => {
     const p = location.pathname;
@@ -49,6 +53,7 @@ export const BottomNavUnified: React.FC = () => {
       {TABS.map((item) => {
         const Icon = item.icon;
         const isActive = activeTab === item.id;
+        const showBadge = item.id === 'result' && pendingCount > 0;
         return (
           <button
             key={item.id}
@@ -59,10 +64,16 @@ export const BottomNavUnified: React.FC = () => {
                 : 'text-[var(--text-secondary)]'
             }`}
           >
-            <Icon
-              size={20}
-              className={`transition-transform duration-200 ${isActive ? 'stroke-[2.5]' : ''}`}
-            />
+            <div className="relative">
+              <Icon
+                size={20}
+                className={`transition-transform duration-200 ${isActive ? 'stroke-[2.5]' : ''}`}
+              />
+              {/* P1-5: 新报告/待填量表角标 */}
+              {showBadge && (
+                <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white" />
+              )}
+            </div>
             <span className="text-[11px] font-extrabold tracking-wide">
               {item.label}
             </span>

@@ -54,7 +54,7 @@ describe('context assembler', () => {
     expect(assembled.systemPrompt).not.toContain('尚未完成康复师评估');
   });
 
-  it('injects pending scale tasks as structured chat context', () => {
+  it('injects pending scale tasks as concise context line', () => {
     const ctx = createBaseContext();
     ctx.tasks.pendingScales = [
       {
@@ -66,8 +66,7 @@ describe('context assembler', () => {
 
     const assembled = assembleFreeChatContext('今天要做什么？', ctx);
 
-    expect(assembled.systemPrompt).toContain('当前结构化任务');
     expect(assembled.systemPrompt).toContain('SRS-22');
-    expect(assembled.systemPrompt).toContain('task-001');
+    expect(assembled.systemPrompt).toContain('提醒家长填写');
   });
 });

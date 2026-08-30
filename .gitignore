@@ -4,3 +4,5 @@ dist
 *.db
 *.sqlite
 server/data/
+.claude/worktrees/
+*_源代码文档.docx

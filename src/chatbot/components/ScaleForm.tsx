@@ -33,6 +33,17 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
   const [answers, setAnswers] = useState<Record<string, number | string>>({});
   const [currentStep, setCurrentStep] = useState(0);
 
+  const groupedQuestions = useMemo(() => {
+    const groups: Record<string, ScaleQuestion[]> = {};
+    if (!definition) return groups;
+    for (const q of definition.questions) {
+      const cat = q.category || '其他';
+      if (!groups[cat]) groups[cat] = [];
+      groups[cat].push(q);
+    }
+    return groups;
+  }, [definition]);
+
   // 如果没有找到量表定义，显示错误
   if (!definition) {
     return (
@@ -44,22 +55,29 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
           onClick={onCancel}
           className="mt-4 px-4 py-2 bg-white text-red-600 rounded-xl text-sm font-medium border border-red-200"
         >
-          返回
+          算了
         </button>
       </div>
     );
   }
 
-  // 按 category 分组问题
-  const groupedQuestions = useMemo(() => {
-    const groups: Record<string, ScaleQuestion[]> = {};
-    for (const q of definition.questions) {
-      const cat = q.category || '其他';
-      if (!groups[cat]) groups[cat] = [];
-      groups[cat].push(q);
-    }
-    return groups;
-  }, [definition]);
+  if (definition.adminLevel === 'clinician_only') {
+    return (
+      <div className="bg-amber-50 rounded-2xl p-6 text-center border border-amber-200">
+        <AlertCircle className="w-10 h-10 text-amber-600 mx-auto mb-3" />
+        <h3 className="text-lg font-semibold text-amber-900">需要康复师现场完成</h3>
+        <p className="text-sm text-amber-800 mt-2">
+          {definition.name} 需要专业操作与观察，家庭端不能自行填写。请联系康复师调整任务或预约评估。
+        </p>
+        <button
+          onClick={onCancel}
+          className="mt-4 px-4 py-2 bg-white text-amber-800 rounded-xl text-sm font-medium border border-amber-300"
+        >
+          返回任务列表
+        </button>
+      </div>
+    );
+  }
 
   const categories = Object.keys(groupedQuestions);
   const currentCategory = categories[currentStep];

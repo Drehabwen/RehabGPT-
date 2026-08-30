@@ -433,6 +433,18 @@ export const ScaleInteractionCard: React.FC<ScaleInteractionCardProps> = ({
     }
   }, [answers, template, taskId, sessionId, patientId, onSubmitted]);
 
+  if (definition?.adminLevel === 'clinician_only') {
+    return (
+      <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6 text-center shadow-sm">
+        <AlertCircle size={32} className="text-amber-600 mx-auto mb-3" />
+        <h3 className="text-sm font-black text-amber-900">该量表需要康复师现场完成</h3>
+        <p className="text-xs text-amber-800 mt-2 leading-relaxed">
+          {definition.name} 涉及专业操作与观察，家庭端不能自行评定。请联系康复师调整任务或安排现场评估。
+        </p>
+      </div>
+    );
+  }
+
   // Render Completed / Success State
   if (status === 'success' && submittedData) {
     return (

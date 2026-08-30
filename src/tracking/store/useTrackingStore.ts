@@ -276,7 +276,7 @@ export const useTrackingStore = create<TrackingState>()(
       // 解决预警
       resolveAlert: (alertId) => {
         set((s) => ({
-          alerts: s.alerts.map((a) =>
+          alerts: (s.alerts || []).map((a) =>
             a.id === alertId ? { ...a, resolved: true } : a
           ),
         }));
@@ -391,7 +391,7 @@ export const useTrackingStore = create<TrackingState>()(
       // 获取今日记录
       getTodayRecord: () => {
         const today = getToday();
-        return get().dailyRecords.find((r) => r.date === today);
+        return (get().dailyRecords || []).find((r) => r.date === today);
       },
 
       // 获取本周记录
@@ -407,15 +407,28 @@ export const useTrackingStore = create<TrackingState>()(
         const startDate = new Date();
         startDate.setDate(endDate.getDate() - days);
 
-        const records = state.dailyRecords.filter(
-          (r) => new Date(r.date) >= startDate && new Date(r.date) <= endDate
+        const safeDays = Math.max(days, 1);
+        const records = (state.dailyRecords || []).filter(
+          (r) => r && r.date && new Date(r.date) >= startDate && new Date(r.date) <= endDate
         );
 
         const dates = records.map((r) => r.date);
-        const painLevels = records.map((r) => (r.pain.hasPain ? r.pain.level : 0));
-        const exerciseCompleted = records.map((r) => r.exercise.completed);
-        const exerciseDurations = records.map((r) => r.exercise.duration);
-        const braceHours = records.map((r) => (r.brace.worn ? r.brace.hours : 0));
+        const painLevels = records.map((r) => {
+          if (!r || !r.pain) return 0;
+          return r.pain.hasPain ? r.pain.level || 0 : 0;
+        });
+        const exerciseCompleted = records.map((r) => {
+          if (!r || !r.exercise) return false;
+          return !!r.exercise.completed;
+        });
+        const exerciseDurations = records.map((r) => {
+          if (!r || !r.exercise) return 0;
+          return r.exercise.duration || 0;
+        });
+        const braceHours = records.map((r) => {
+          if (!r || !r.brace) return 0;
+          return r.brace.worn ? r.brace.hours || 0 : 0;
+        });
 
         const exerciseDays = exerciseCompleted.filter(Boolean).length;
         const braceDays = braceHours.filter((h) => h > 0).length;
@@ -435,11 +448,14 @@ export const useTrackingStore = create<TrackingState>()(
           },
           braceTrend: { dates, hours: braceHours },
           adherence: {
-            exercise: Math.round((exerciseDays / days) * 100),
-            brace: Math.round((braceDays / days) * 100),
+            exercise: Math.round((exerciseDays / safeDays) * 100),
+            brace: Math.round((braceDays / safeDays) * 100),
           },
-          abnormalCount: records.filter((r) => r.abnormalSymptoms.length > 0).length,
-          alerts: state.alerts.filter((a) => !a.resolved),
+          abnormalCount: records.filter((r) => {
+            if (!r || !r.abnormalSymptoms) return false;
+            return r.abnormalSymptoms.length > 0;
+          }).length,
+          alerts: (state.alerts || []).filter((a) => a && !a.resolved),
         };
       },
 
@@ -454,12 +470,13 @@ export const useTrackingStore = create<TrackingState>()(
 
         const dayLabels = ['一', '二', '三', '四', '五', '六', '日'];
         const todayStr = today.toISOString().split('T')[0];
+        const safeRecords = state.dailyRecords || [];
 
         return dayLabels.map((label, i) => {
           const date = new Date(monday);
           date.setDate(monday.getDate() + i);
           const dateStr = date.toISOString().split('T')[0];
-          const hasRecord = state.dailyRecords.some((r) => r.date === dateStr);
+          const hasRecord = safeRecords.some((r) => r.date === dateStr);
 
           return {
             day: label,
@@ -472,8 +489,8 @@ export const useTrackingStore = create<TrackingState>()(
 
       // 获取预警
       getAlerts: (unresolvedOnly = true) => {
-        const alerts = get().alerts;
-        return unresolvedOnly ? alerts.filter((a) => !a.resolved) : alerts;
+        const alerts = get().alerts || [];
+        return unresolvedOnly ? alerts.filter((a) => a && !a.resolved) : alerts;
       },
 
       // 清除数据
