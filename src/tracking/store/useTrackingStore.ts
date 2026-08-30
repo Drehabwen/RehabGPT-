@@ -9,7 +9,7 @@ import { persist } from 'zustand/middleware';
 import { nanoid } from 'nanoid';
 // Phase D: 结构化上下文同步
 import { useChildContextStore } from '../../context';
-import { submit as submitTracking } from '../../services/trackingService';
+import { submit as submitTracking, getHistory } from '../../services/trackingService';
 import type {
   DailyTracking,
   WeeklyTracking,
@@ -36,17 +36,21 @@ interface TrackingState {
   // UI 状态
   isSubmitting: boolean;
   lastSubmitted: string | null; // ISO date
+  syncErrors: Record<string, string>; // recordId → error message，用于展示同步失败
 
   // Actions
   setPatient: (id: string, name: string) => void;
-  submitDaily: (data: Omit<DailyTracking, 'id' | 'patientId' | 'createdAt'>) => void;
+  submitDaily: (data: Omit<DailyTracking, 'id' | 'patientId' | 'createdAt'>) => Promise<void>;
   submitWeekly: (data: Omit<WeeklyTracking, 'id' | 'patientId' | 'createdAt'>) => void;
+  retrySync: (recordId: string) => Promise<void>;
+  clearSyncError: (recordId: string) => void;
   resolveAlert: (alertId: string) => void;
   getTodayRecord: () => DailyTracking | undefined;
   getThisWeekRecord: () => WeeklyTracking | undefined;
   getSummary: (days?: number) => TrackingSummary;
   getWeekCompletion: () => Array<{ day: string; label: string; completed: boolean; isToday: boolean }>;
   getAlerts: (unresolvedOnly?: boolean) => TrackingAlert[];
+  loadServerHistory: () => Promise<void>;
   clearData: () => void;
 }
 
@@ -154,6 +158,7 @@ export const useTrackingStore = create<TrackingState>()(
       alerts: [],
       isSubmitting: false,
       lastSubmitted: null,
+      syncErrors: {},
 
       // 设置患者
       setPatient: (id, name) => {
@@ -161,7 +166,7 @@ export const useTrackingStore = create<TrackingState>()(
       },
 
       // 提交每日追踪
-      submitDaily: (data) => {
+      submitDaily: async (data) => {
         const state = get();
         if (!state.patientId) return;
 
@@ -216,23 +221,37 @@ export const useTrackingStore = create<TrackingState>()(
           console.warn('[TrackingStore] ChildContext update failed:', err);
         }
 
-        // Phase 3: 静默同步到后端（失败不影响本地保存）
-        submitTracking({
-          patient_id: state.patientId,
-          patient_name: state.patientName,
-          tracking_date: data.date,
-          exercises_completed: data.exercise.completed
-            ? [{ name: '康复训练', duration: data.exercise.duration, completed: true }]
-            : [],
-          total_duration_min: data.exercise.completed ? data.exercise.duration : 0,
-          symptoms: {
-            pain_level: data.pain.hasPain ? data.pain.level : 0,
-            pain_location: data.pain.hasPain ? data.pain.location.join('、') : '',
-            abnormal_symptoms: data.abnormalSymptoms,
-            mood: data.mood,
-          },
-          notes: data.notes || '',
-        });
+        // Phase 3: 同步到后端（失败记录到 syncErrors，支持重试）
+        try {
+          await submitTracking({
+            patient_id: state.patientId,
+            patient_name: state.patientName,
+            tracking_date: data.date,
+            exercises_completed: data.exercise.completed
+              ? [{ name: '康复训练', duration: data.exercise.duration, completed: true }]
+              : [],
+            total_duration_min: data.exercise.completed ? data.exercise.duration : 0,
+            symptoms: {
+              pain_level: data.pain.hasPain ? data.pain.level : 0,
+              pain_location: data.pain.hasPain ? data.pain.location.join('、') : '',
+              abnormal_symptoms: data.abnormalSymptoms,
+              mood: data.mood,
+            },
+            notes: data.notes || '',
+          });
+          // 同步成功，清除该日期的错误
+          set((s) => {
+            const next = { ...s.syncErrors };
+            delete next[data.date];
+            return { syncErrors: next };
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : '同步失败';
+          set((s) => ({
+            syncErrors: { ...s.syncErrors, [data.date]: msg },
+          }));
+          console.warn(`[TrackingStore] Sync failed for ${data.date}:`, msg);
+        }
       },
 
       // 提交每周追踪
@@ -261,6 +280,112 @@ export const useTrackingStore = create<TrackingState>()(
             a.id === alertId ? { ...a, resolved: true } : a
           ),
         }));
+      },
+
+      // 重试同步失败的单日记录
+      retrySync: async (recordId) => {
+        const state = get();
+        const record = state.dailyRecords.find((r) => r.id === recordId);
+        if (!record || !state.patientId) return;
+
+        try {
+          await submitTracking({
+            patient_id: state.patientId,
+            patient_name: state.patientName,
+            tracking_date: record.date,
+            exercises_completed: record.exercise.completed
+              ? [{ name: '康复训练', duration: record.exercise.duration, completed: true }]
+              : [],
+            total_duration_min: record.exercise.completed ? record.exercise.duration : 0,
+            symptoms: {
+              pain_level: record.pain.hasPain ? record.pain.level : 0,
+              pain_location: record.pain.hasPain ? record.pain.location.join('、') : '',
+              abnormal_symptoms: record.abnormalSymptoms,
+              mood: record.mood,
+            },
+            notes: record.notes || '',
+          });
+          set((s) => {
+            const next = { ...s.syncErrors };
+            delete next[record.date];
+            return { syncErrors: next };
+          });
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : '重试失败';
+          set((s) => ({
+            syncErrors: { ...s.syncErrors, [record.date]: msg },
+          }));
+          throw err;
+        }
+      },
+
+      // 清除单日同步错误
+      clearSyncError: (recordId) => {
+        const record = get().dailyRecords.find((r) => r.id === recordId);
+        if (!record) return;
+        set((s) => {
+          const next = { ...s.syncErrors };
+          delete next[record.date];
+          return { syncErrors: next };
+        });
+      },
+
+      // 从服务器拉取历史打卡，合并到本地（去重）
+      loadServerHistory: async () => {
+        const state = get();
+        if (!state.patientId) return;
+
+        try {
+          const serverRecords = await getHistory(state.patientId);
+          const localDates = new Set(state.dailyRecords.map((r) => r.date));
+
+          const newRecords: DailyTracking[] = [];
+          for (const sr of serverRecords) {
+            if (localDates.has(sr.tracking_date)) continue; // 本地已有，跳过
+            const synched: DailyTracking = {
+              id: `svr_${sr.id}`,
+              patientId: state.patientId!,
+              date: sr.tracking_date,
+              pain: {
+                id: `svr_p_${sr.id}`,
+                date: sr.tracking_date,
+                hasPain: (sr.symptoms as any)?.pain_level > 0,
+                level: (sr.symptoms as any)?.pain_level || 0,
+                location: (sr.symptoms as any)?.pain_location?.split('、') || [],
+              },
+              exercise: {
+                id: `svr_e_${sr.id}`,
+                date: sr.tracking_date,
+                completed: sr.total_duration_min > 0,
+                exercises: [],
+                duration: sr.total_duration_min,
+              },
+              brace: {
+                id: `svr_b_${sr.id}`,
+                date: sr.tracking_date,
+                worn: false,
+                hours: 0,
+                comfort: 3,
+                skinIssue: '无',
+              },
+              mood: (sr.symptoms as any)?.mood || 3,
+              sleep: 3,
+              abnormalSymptoms: (sr.symptoms as any)?.abnormal_symptoms || [],
+              notes: sr.notes || '',
+              createdAt: new Date(sr.submitted_at).getTime(),
+            };
+            newRecords.push(synched);
+          }
+
+          if (newRecords.length > 0) {
+            set((s) => ({
+              dailyRecords: [...s.dailyRecords, ...newRecords],
+            }));
+            console.log(`[TrackingStore] Loaded ${newRecords.length} records from server`);
+          }
+        } catch (err) {
+          console.warn('[TrackingStore] Failed to load server history:', err);
+        }
       },
 
       // 获取今日记录
@@ -358,6 +483,7 @@ export const useTrackingStore = create<TrackingState>()(
           weeklyRecords: [],
           alerts: [],
           lastSubmitted: null,
+          syncErrors: {},
         });
       },
     }),

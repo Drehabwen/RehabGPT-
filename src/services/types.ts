@@ -9,6 +9,8 @@
 
 export interface FamilyLoginResponse {
   patient_id: string;
+  patient_code?: string | null;
+  short_code?: string | null;
   display_name: string;
   sex: string;
   age: number | null;
@@ -26,6 +28,7 @@ export interface AssessmentSummary {
   risk_level: string;       // none | low | medium | high
   risk_label: string;
   summary_text: string;
+  translated_summary_text?: string | null;  // DeepSeek 翻译后的家长友好版本
   concerns: string[];
   recommendations: string[];
   created_at: string;
@@ -39,6 +42,7 @@ export interface TreatmentPlan {
   patient_name: string | null;
   therapist_name: string | null;
   plan_content: string;     // Markdown 格式
+  translated_plan_content?: string | null;
   status: string;            // pending | acknowledged | in_progress | completed
   created_at: string;
   updated_at: string | null;

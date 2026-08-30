@@ -139,7 +139,7 @@ export interface ChildContext {
     pendingScales: Array<{
       taskId: string;
       sessionId: string;
-      scaleId: 'SRS-22' | 'ODI' | 'VAS';
+      scaleId: string;
       assignedAt?: string | null;
     }>;
   };

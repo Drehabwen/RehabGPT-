@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { useAgentStore } from '../chatbot/store/useAgentStore';
+import { useScaleStore } from '../chatbot/store/useScaleStore';
+import { useTrackingStore } from '../tracking/store/useTrackingStore';
 import { ArrowRight, Search, Check, Loader2, AlertCircle } from 'lucide-react';
 import { login } from '../services/familyService';
 import { useChildContextStore } from '../context';
@@ -11,11 +13,13 @@ export const LoginPage: React.FC = () => {
   useEffect(() => {
     useChatbotStore.setState({
       patientId: '',
+      patientCode: '',
       patientName: '',
       answers: {},
       riskResult: null,
     });
     useAgentStore.getState().resetAgent();
+    useScaleStore.getState().clearAll();
     useChildContextStore.getState().reset();
   }, []);
 
@@ -75,17 +79,23 @@ export const LoginPage: React.FC = () => {
   const handleLogin = () => {
     if (!foundSubject) return;
 
-    const { patient_id, display_name, sex, age, session_id } = foundSubject;
+    const { patient_id, patient_code, short_code, display_name, sex, age, session_id } = foundSubject;
+    const publicCode = patient_code || short_code || '';
 
-    // Phase 5: 初始化 ChildContext 身份，使上下文注入引擎能正确注入患者信息到 LLM
+    // Phase 5: 初始化 ChildContext 身份
     useChildContextStore.getState().initialize(patient_id, display_name, age, sex, session_id);
+
+    // 初始化追踪存储的 patientId，否则每日打卡提交会静默失败
+    useTrackingStore.getState().setPatient(patient_id, display_name);
 
     setPatient(patient_id, display_name, {
       age: age ?? null,
       sex: sex ?? null,
       sessionId: session_id ?? null,
+      patientCode: publicCode,
       answers: {
         name: display_name,
+        patient_code: publicCode,
         from_screening: true,
       },
     });
@@ -158,7 +168,7 @@ export const LoginPage: React.FC = () => {
                       <div className="flex items-center gap-2">
                         <span className="text-base font-bold text-slate-800">{foundSubject.display_name}</span>
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200/50">
-                          {foundSubject.patient_id}
+                          {foundSubject.patient_code || foundSubject.short_code || foundSubject.patient_id}
                         </span>
                       </div>
                       <div className="flex gap-2 mt-1.5 text-xs font-medium text-slate-500">

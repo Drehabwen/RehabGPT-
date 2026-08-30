@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useChatbotStore } from '../../chatbot/store/useChatbotStore';
 import { useAgentStore } from '../../chatbot/store/useAgentStore';
+import { useScaleStore } from '../../chatbot/store/useScaleStore';
 import { useTrackingStore } from '../../tracking/store/useTrackingStore';
 import { useAssessmentSummary } from './useAssessmentSummary';
 import { useTreatmentPlan } from './useTreatmentPlan';
@@ -49,6 +50,7 @@ export function useChatPageData() {
 
   // ── 患者身份 ──
   const patientId = useChatbotStore((s) => s.patientId);
+  const patientCode = useChatbotStore((s) => s.patientCode);
   const patientName = useChatbotStore((s) => s.patientName);
   const answers = useChatbotStore((s) => s.answers);
   const patientAge = (answers.age as number) || null;
@@ -64,6 +66,10 @@ export function useChatPageData() {
   // ── Phase 3: 康复师推送数据 ──
   const { assessment, loading: assessmentLoading } = useAssessmentSummary(patientId);
   const { latestPlan, loading: planLoading } = useTreatmentPlan(patientId);
+  const pendingScales = useScaleStore((s) => s.pendingScales);
+  const scaleTasksLoading = useScaleStore((s) => s.isLoading);
+  const scaleTasksError = useScaleStore((s) => s.error);
+  const fetchPendingScales = useScaleStore((s) => s.fetchPendingScales);
 
   // Phase D: 同步 API 数据到 ChildContext
   useEffect(() => {
@@ -82,6 +88,28 @@ export function useChatPageData() {
       useChildContextStore.getState().setTreatment(null);
     }
   }, [latestPlan, planLoading]);
+
+  useEffect(() => {
+    if (!patientId) return;
+
+    fetchPendingScales(patientId);
+    const refreshTimer = window.setInterval(() => {
+      fetchPendingScales(patientId);
+    }, 60_000);
+
+    return () => window.clearInterval(refreshTimer);
+  }, [patientId, fetchPendingScales]);
+
+  useEffect(() => {
+    useChildContextStore.getState().setPendingScales(
+      pendingScales.map((task) => ({
+        taskId: task.task_id,
+        sessionId: task.session_id,
+        scaleId: task.scale_id,
+        assignedAt: task.created_at,
+      })),
+    );
+  }, [pendingScales]);
 
   // ── 本周打卡（从 tracking store 获取，useMemo 避免 selector 新引用重渲染） ──
   const dailyRecords = useTrackingStore((s) => s.dailyRecords);
@@ -242,6 +270,12 @@ export function useChatPageData() {
   // ── 导航副作用 ──
   const navigateToResult = useCallback(() => navigate('/result'), [navigate]);
   const navigateToTracking = useCallback(() => navigate('/tracking'), [navigate]);
+  const navigateToScaleTask = useCallback(
+    (taskId?: string) => {
+      navigate(taskId ? `/scales?task=${encodeURIComponent(taskId)}` : '/scales');
+    },
+    [navigate],
+  );
 
   // ── 回调 ──
   const handleQuickQuestion = useCallback(
@@ -254,7 +288,9 @@ export function useChatPageData() {
 
   return {
     // 患者
+    patientId,
     patientName,
+    patientCode,
     patientAge,
     answers,
     // Agent
@@ -269,11 +305,15 @@ export function useChatPageData() {
     // Phase 3: 康复师推送数据
     treatmentPlan: latestPlan,
     planLoading,
+    pendingScales,
+    scaleTasksLoading,
+    scaleTasksError,
     // 派生
     dynamicPlaceholder,
     // 导航
     navigateToResult,
     navigateToTracking,
+    navigateToScaleTask,
     // 小柱建议（LLM 驱动）
     adviceLoading,
     displayAdvice,

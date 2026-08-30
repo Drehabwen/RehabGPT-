@@ -19,6 +19,8 @@ export interface FamilyLink {
 
 export interface FamilyLoginResponse {
   patient_id: string;
+  patient_code?: string | null;
+  short_code?: string | null;
   display_name: string;
   sex: string;
   age: number | null;
@@ -49,6 +51,7 @@ export interface TreatmentPlan {
   patient_name: string | null;
   therapist_name: string | null;
   plan_content: string;   // Markdown 格式
+  translated_plan_content?: string | null;
   status: string;          // pending | acknowledged | in_progress | completed
   created_at: string;
   updated_at: string | null;

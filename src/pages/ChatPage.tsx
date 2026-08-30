@@ -13,6 +13,7 @@ import { TodayActions } from '../components/assistant/TodayActions';
 import { LastScreeningResult } from '../components/assistant/LastScreeningResult';
 import { WeeklyCheckIn } from '../components/assistant/WeeklyCheckIn';
 import { XiaozhuAdvice } from '../components/assistant/XiaozhuAdvice';
+import { FamilyScaleTaskNotice } from '../components/assistant/FamilyScaleTaskNotice';
 import { ChatMessage } from '../chatbot/components/ChatMessage';
 import { ChatInput } from '../chatbot/components/ChatInput';
 import { ChatTyping } from '../chatbot/components/ChatTyping';
@@ -83,7 +84,9 @@ const ChatHistoryPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
 export const ChatPage: React.FC = () => {
   const {
+    patientId,
     patientName,
+    patientCode,
     patientAge,
     answers,
     weeklyDays,
@@ -96,8 +99,12 @@ export const ChatPage: React.FC = () => {
     displayAdvice,
     displayTips,
     treatmentPlan,
+    pendingScales,
+    scaleTasksLoading,
+    scaleTasksError,
     navigateToResult,
     navigateToTracking,
+    navigateToScaleTask,
     handleQuickQuestion,
   } = useChatPageData();
 
@@ -172,6 +179,7 @@ export const ChatPage: React.FC = () => {
       {/* TopBar */}
       <ChildProfileHeader
         childName={patientName || undefined}
+        patientCode={patientCode || undefined}
         childAge={patientAge ? `${patientAge}岁` : undefined}
         childGender={(answers.gender as string) || ''}
         onProfileClick={navigateToTracking}
@@ -200,6 +208,14 @@ export const ChatPage: React.FC = () => {
         {/* 卡片区 — 可滚动 */}
         <div className="flex-1 overflow-y-auto min-h-0 custom-scrollbar">
           <div className="px-4 pt-3">
+            <FamilyScaleTaskNotice
+              patientId={patientId}
+              patientName={patientName || undefined}
+              pendingScales={pendingScales}
+              loading={scaleTasksLoading}
+              error={scaleTasksError}
+              onStartTask={navigateToScaleTask}
+            />
             {welcomeContent}
           </div>
         </div>

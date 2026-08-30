@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useChatbotStore } from '../store/useChatbotStore';
 import { submitScale } from '../../services/scaleService';
+import { SRS22_SCALE, getScaleDefinition, getScaleCategoryLabel } from '../../api/scaleApi';
 
 export interface ScaleAnswer {
   questionId: number;
@@ -25,7 +26,7 @@ export interface ScaleAnswer {
 }
 
 export interface ScaleAssessmentData {
-  scaleId: 'SRS-22' | 'ODI' | 'VAS';
+  scaleId: string;
   scaleName: string;
   filledBy: 'therapist' | 'patient' | 'parent';
   totalScore: number;
@@ -51,80 +52,46 @@ interface ScaleQuestion {
 }
 
 interface ScaleTemplate {
-  id: 'SRS-22' | 'ODI' | 'VAS';
+  id: string;
   name: string;
   maxScore: number;
   questions: ScaleQuestion[];
 }
 
-const SCALE_TEMPLATES: Record<'SRS-22' | 'ODI' | 'VAS', ScaleTemplate> = {
-  'SRS-22': {
+const CATEGORY_MAP: Record<string, ScaleQuestion['category']> = {
+  functionActive: 'function',
+  function: 'function',
+  balance: 'function',
+  strength: 'function',
+  tone: 'function',
+  pain: 'pain',
+  selfImage: 'self_image',
+  mentalHealth: 'mental_health',
+  satisfaction: 'satisfaction',
+};
+
+/** 从 scaleApi.ts 的 SRS22_SCALE 映射为 ScaleInteractionCard 内部格式 */
+function buildSRS22Template(): ScaleTemplate {
+  const questions: ScaleQuestion[] = SRS22_SCALE.questions.map((q, idx) => ({
+    id: idx + 1,
+    text: q.text,
+    category: CATEGORY_MAP[q.category || ''] || 'function',
+    options: (q.options || []).map((opt) => ({
+      score: typeof opt.value === 'number' ? opt.value : Number(opt.value) || 3,
+      text: opt.label,
+    })),
+  }));
+
+  return {
     id: 'SRS-22',
-    name: 'SRS-22 脊柱侧弯患者问卷',
-    maxScore: 25,
-    questions: [
-      {
-        id: 1,
-        text: '在过去 6 个月中，您觉得背部的疼痛程度如何？',
-        category: 'pain',
-        options: [
-          { score: 1, text: '极度疼痛 😢' },
-          { score: 2, text: '重度疼痛 😟' },
-          { score: 3, text: '中度疼痛 😐' },
-          { score: 4, text: '轻度疼痛 🙂' },
-          { score: 5, text: '完全无痛 😊' }
-        ]
-      },
-      {
-        id: 2,
-        text: '因为背部原因，您的日常家务、学习等活动受限程度如何？',
-        category: 'function',
-        options: [
-          { score: 1, text: '极度受限 🚫' },
-          { score: 2, text: '严重受限 ⚠️' },
-          { score: 3, text: '中度受限 🔄' },
-          { score: 4, text: '轻微受限 👍' },
-          { score: 5, text: '完全不受限 🏃‍♂️' }
-        ]
-      },
-      {
-        id: 3,
-        text: '您如何评价自己穿衣服时的外观与体态形象？',
-        category: 'self_image',
-        options: [
-          { score: 1, text: '非常不满意 😔' },
-          { score: 2, text: '不满意 😕' },
-          { score: 3, text: '中立 😐' },
-          { score: 4, text: '满意 😊' },
-          { score: 5, text: '非常满意 🌟' }
-        ]
-      },
-      {
-        id: 4,
-        text: '在过去的一个月中，您有多少时间感到焦虑或情绪沮丧？',
-        category: 'mental_health',
-        options: [
-          { score: 1, text: '几乎总是 😭' },
-          { score: 2, text: '经常如此 😰' },
-          { score: 3, text: '有时如此 😶' },
-          { score: 4, text: '很少如此 🙂' },
-          { score: 5, text: '从未如此 😆' }
-        ]
-      },
-      {
-        id: 5,
-        text: '您对目前进行的脊柱侧弯针对性康复训练效果感到满意吗？',
-        category: 'satisfaction',
-        options: [
-          { score: 1, text: '非常不满意 🛑' },
-          { score: 2, text: '不满意 📉' },
-          { score: 3, text: '中立 ⚖️' },
-          { score: 4, text: '满意 📈' },
-          { score: 5, text: '非常满意 🏆' }
-        ]
-      }
-    ]
-  },
+    name: SRS22_SCALE.name,
+    maxScore: questions.length * 5, // 12 × 5 = 60
+    questions,
+  };
+}
+
+const SCALE_TEMPLATES: Record<string, ScaleTemplate> = {
+  'SRS-22': buildSRS22Template(),
   'ODI': {
     id: 'ODI',
     name: 'ODI 功能障碍指数量表',
@@ -213,10 +180,42 @@ const SCALE_TEMPLATES: Record<'SRS-22' | 'ODI' | 'VAS', ScaleTemplate> = {
   }
 };
 
+function buildTemplateFromDefinition(scaleId: string): ScaleTemplate | null {
+  const definition = getScaleDefinition(scaleId);
+  if (!definition || definition.type !== 'standard') return null;
+
+  const questions = definition.questions
+    .filter((question) => question.type === 'rating' && question.options?.length)
+    .map((question, idx) => ({
+      id: idx + 1,
+      text: question.text,
+      category: (CATEGORY_MAP[question.category || ''] || 'function') as ScaleQuestion['category'],
+      options: (question.options || [])
+        .map((option) => ({
+          score: Number(option.value),
+          text: option.label,
+        }))
+        .filter((option) => Number.isFinite(option.score)),
+    }))
+    .filter((question) => question.options.length > 0);
+
+  if (questions.length === 0) return null;
+
+  return {
+    id: definition.id,
+    name: definition.name,
+    maxScore: questions.reduce((sum, question) => {
+      const max = Math.max(...question.options.map((option) => option.score));
+      return sum + max;
+    }, 0),
+    questions,
+  };
+}
+
 interface ScaleInteractionCardProps {
   taskId: string;
   sessionId: string;
-  scaleId: 'SRS-22' | 'ODI' | 'VAS';
+  scaleId: string;
   onSubmitted?: (data: ScaleAssessmentData) => void;
 }
 
@@ -226,7 +225,8 @@ export const ScaleInteractionCard: React.FC<ScaleInteractionCardProps> = ({
   scaleId,
   onSubmitted
 }) => {
-  const template = SCALE_TEMPLATES[scaleId] || SCALE_TEMPLATES['SRS-22'];
+  const template = SCALE_TEMPLATES[scaleId] || buildTemplateFromDefinition(scaleId) || SCALE_TEMPLATES['SRS-22'];
+  const definition = getScaleDefinition(scaleId);
   const patientId = useChatbotStore((s) => s.patientId);
   
   // States
@@ -249,16 +249,16 @@ export const ScaleInteractionCard: React.FC<ScaleInteractionCardProps> = ({
   }, []);
 
   // Friendly meta descriptions for the chatbot patient/parent journey
-  const scaleFriendlyMeta = {
+  const scaleFriendlyMeta = ({
     'SRS-22': {
-      duration: '1 分钟',
+      duration: '2 分钟',
       accentColor: 'from-emerald-500/10 to-teal-500/10 border-emerald-100',
       badgeBg: 'bg-emerald-50 border-emerald-100 text-emerald-700',
       themeGradient: 'from-emerald-500 to-teal-600 shadow-emerald-500/20',
       iconColor: 'text-emerald-600',
-      dimensions: ['背部疼痛', '日常活动', '穿衣体态', '心理情绪', '康复满意度'],
+      dimensions: ['功能活动', '背部疼痛', '自我形象', '心理情绪', '康复满意度'],
       welcomeTitle: '青少年侧弯专属健康评估',
-      details: '该量表由国际脊柱侧弯研究学会制定。小柱将协助您记录孩子的疼痛感受、心理状态以及日常受限情况，实时同步给王康复师，这对于微调下一阶段 of 康复运动处方非常关键哦！'
+      details: '该量表由国际脊柱侧弯研究学会制定，从功能活动、疼痛、自我形象、心理健康、满意度五个维度全面评估。小柱将协助您完成 12 道题目，数据实时同步给康复师。'
     },
     'ODI': {
       duration: '1 分钟',
@@ -279,16 +279,35 @@ export const ScaleInteractionCard: React.FC<ScaleInteractionCardProps> = ({
       dimensions: ['即时主观疼痛'],
       welcomeTitle: '主观疼痛视觉度快速标定',
       details: '采用经典的疼痛评估标尺，让您极速对背部、颈部的疼痛感受进行量化，方便临床康复师远程即时知晓您的酸痛波动。'
+    },
+    'HAM-A': {
+      duration: '2 分钟',
+      accentColor: 'from-violet-500/10 to-purple-500/10 border-violet-100',
+      badgeBg: 'bg-violet-50 border-violet-100 text-violet-700',
+      themeGradient: 'from-violet-500 to-purple-600 shadow-violet-500/20',
+      iconColor: 'text-violet-600',
+      dimensions: ['焦虑情绪', '身体紧张', '恐惧担心', '睡眠质量', '身体不适'],
+      welcomeTitle: '孩子近期情绪与睡眠状态评估',
+      details: '康复师想了解您家孩子最近一周的心情、睡眠和身体感受，这样咱们才能更准确地判断康复训练是不是需要调整节奏——情绪状态对恢复效果的影响可大啦。小柱会陪您逐题完成，如实回答就好，不用担心～'
     }
-  }[template.id] || {
-    duration: '1 分钟',
-    accentColor: 'from-blue-500/10 to-emerald-500/10 border-blue-100',
-    badgeBg: 'bg-blue-50 border-blue-100 text-blue-700',
-    themeGradient: 'from-blue-500 to-emerald-600 shadow-blue-500/20',
-    iconColor: 'text-blue-600',
-    dimensions: ['健康维度评估'],
-    welcomeTitle: '康复量表在线评估',
-    details: '主观康复问卷评定。'
+  } as Record<string, {
+    duration: string;
+    accentColor: string;
+    badgeBg: string;
+    themeGradient: string;
+    iconColor: string;
+    dimensions: string[];
+    welcomeTitle: string;
+    details: string;
+  }>)[template.id] || {
+    duration: definition?.estimatedMinutes ? `${definition.estimatedMinutes} 分钟` : '1 分钟',
+    accentColor: 'from-indigo-500/10 to-blue-500/10 border-indigo-100',
+    badgeBg: 'bg-indigo-50 border-indigo-100 text-indigo-700',
+    themeGradient: 'from-indigo-500 to-blue-600 shadow-indigo-500/20',
+    iconColor: 'text-indigo-600',
+    dimensions: definition?.questions.slice(0, 5).map(q => getScaleCategoryLabel(q.category || '')) || ['综合评估'],
+    welcomeTitle: definition?.name || '康复量表在线评估',
+    details: definition?.description || '由康复师为您定制的专业评估问卷，请根据实际情况如实填写，结果将帮助康复师更好地调整接下来的训练方案。'
   };
 
   const handleSelectOption = useCallback((score: number, text: string) => {

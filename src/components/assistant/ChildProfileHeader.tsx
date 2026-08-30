@@ -11,6 +11,7 @@ export interface ChildProfileHeaderProps {
   childName?: string;
   childAge?: string;
   childGender?: string;
+  patientCode?: string;
   childPhoto?: string;
   concerns?: string[];
   onNotificationClick?: () => void;
@@ -21,6 +22,7 @@ export const ChildProfileHeader: React.FC<ChildProfileHeaderProps> = ({
   childName,
   childAge,
   childGender,
+  patientCode,
   childPhoto,
   concerns = [],
   onNotificationClick,
@@ -59,7 +61,7 @@ export const ChildProfileHeader: React.FC<ChildProfileHeaderProps> = ({
             </span>
           </div>
           <p className="text-[10px] text-[var(--text-secondary)] font-medium mt-0.5 truncate">
-            {[childAge, ...concerns].filter(Boolean).join(' · ')}
+            {[patientCode ? `档案号 ${patientCode}` : '', childAge, ...concerns].filter(Boolean).join(' · ')}
           </p>
         </div>
       </button>

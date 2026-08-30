@@ -17,7 +17,7 @@ export interface ChatMessage {
   scalePayload?: {
     taskId: string;
     sessionId: string;
-    scaleId: 'SRS-22' | 'ODI' | 'VAS';
+    scaleId: string;
   };
 }
 

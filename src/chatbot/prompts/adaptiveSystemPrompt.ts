@@ -40,7 +40,7 @@ export interface LLMContext {
   pendingScale?: {
     taskId: string;
     sessionId: string;
-    scaleId: 'SRS-22' | 'ODI' | 'VAS';
+    scaleId: string;
   } | null;
 }
 

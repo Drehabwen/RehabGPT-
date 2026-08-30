@@ -1,8 +1,16 @@
 const API_BASE = '/api/integration';
 
-// ── 类型定义 ──
+export type SupportedScaleId =
+  | 'SRS-22'
+  | 'ODI'
+  | 'VAS'
+  | 'MBI'
+  | 'Berg'
+  | 'MMT'
+  | 'MAS'
+  | 'HAM-A'
+  | 'HOME_WEEKLY_FEEDBACK_V1';
 
-/** 量表任务（待填写） */
 export interface PendingScale {
   task_id: string;
   patient_id: string;
@@ -11,9 +19,9 @@ export interface PendingScale {
   scale_id: string;
   status: 'pending' | 'completed';
   created_at: string;
+  submitted_at?: string | null;
 }
 
-/** 量表答案项 */
 export interface ScaleAnswer {
   questionId: string | number;
   questionText: string;
@@ -22,7 +30,6 @@ export interface ScaleAnswer {
   answerText: string;
 }
 
-/** 标准化量表数据（如 SRS-22） */
 export interface StandardScaleData {
   scaleId: string;
   scaleName: string;
@@ -36,7 +43,6 @@ export interface StandardScaleData {
   createdAt?: number;
 }
 
-/** 自定义反馈表数据（如居家周反馈） */
 export interface CustomScaleData {
   scaleId: string;
   scaleName: string;
@@ -51,7 +57,6 @@ export interface CustomScaleData {
 
 export type ScaleData = StandardScaleData | CustomScaleData;
 
-/** 提交量表请求 */
 export interface ScaleSubmitPayload {
   task_id: string;
   session_id: string;
@@ -59,7 +64,6 @@ export interface ScaleSubmitPayload {
   scale_data: ScaleData;
 }
 
-/** 量表结果（已提交） */
 export interface ScaleResult {
   task_id: string;
   patient_id: string;
@@ -71,22 +75,12 @@ export interface ScaleResult {
   submitted_at: string | null;
 }
 
-// ── API 函数 ──
-
-/**
- * 获取患者的待填量表列表
- * GET /api/integration/scale/pending/{patient_id}
- */
 export async function getPendingScales(patientId: string): Promise<PendingScale[]> {
   const res = await fetch(`${API_BASE}/scale/pending/${encodeURIComponent(patientId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   return res.json();
 }
 
-/**
- * 提交量表
- * POST /api/integration/scale/submit
- */
 export async function submitScale(payload: ScaleSubmitPayload): Promise<{ status: string; task_id: string }> {
   const res = await fetch(`${API_BASE}/scale/submit`, {
     method: 'POST',
@@ -97,25 +91,21 @@ export async function submitScale(payload: ScaleSubmitPayload): Promise<{ status
   return res.json();
 }
 
-/**
- * 获取量表结果（用于查看已提交的量表）
- * GET /api/integration/scale/results/{session_id}
- */
 export async function getScaleResults(sessionId: string): Promise<ScaleResult[]> {
   const res = await fetch(`${API_BASE}/scale/results/${encodeURIComponent(sessionId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
   return res.json();
 }
 
-// ── 量表定义 ──
+export type ScaleAdminLevel = 'parent' | 'parent_adapted' | 'clinician_only';
 
-/** 支持的量表定义 */
 export interface ScaleDefinition {
-  id: string;
+  id: SupportedScaleId;
   name: string;
   description: string;
   type: 'standard' | 'custom';
   estimatedMinutes: number;
+  adminLevel: ScaleAdminLevel;
   questions: ScaleQuestion[];
 }
 
@@ -130,39 +120,174 @@ export interface ScaleQuestion {
   required?: boolean;
 }
 
-/** SRS-22 量表定义 */
+const fivePoint = [
+  { value: 1, label: '非常严重' },
+  { value: 2, label: '比较严重' },
+  { value: 3, label: '一般' },
+  { value: 4, label: '轻度影响' },
+  { value: 5, label: '没有影响' },
+];
+
+const agreementFivePoint = [
+  { value: 1, label: '完全不能' },
+  { value: 2, label: '很困难' },
+  { value: 3, label: '需要一些帮助' },
+  { value: 4, label: '基本可以' },
+  { value: 5, label: '可以独立完成' },
+];
+
 export const SRS22_SCALE: ScaleDefinition = {
   id: 'SRS-22',
   name: 'SRS-22 脊柱侧弯生活质量问卷',
-  description: '评估脊柱侧弯对患者生活质量的影响，包含功能活动、疼痛、自我形象、心理健康、满意度五个维度',
+  description: '用于了解孩子在功能活动、疼痛、身体形象、心理状态和康复满意度上的主观感受。',
+  adminLevel: 'parent',
   type: 'standard',
   estimatedMinutes: 5,
   questions: [
-    // 功能活动 (Function/Activity)
-    { id: 'f1', text: '您在进行日常活动（如走路、上下楼梯）时是否感到受限？', category: 'functionActive', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常受限'},{value:2,label:'比较受限'},{value:3,label:'一般'},{value:4,label:'轻度受限'},{value:5,label:'不受限'}], required: true },
-    { id: 'f2', text: '您在弯腰或提重物时是否感到困难？', category: 'functionActive', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常困难'},{value:2,label:'比较困难'},{value:3,label:'一般'},{value:4,label:'轻度困难'},{value:5,label:'不困难'}], required: true },
-    { id: 'f3', text: '您在长时间站立或坐着时是否感到不适？', category: 'functionActive', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常不适'},{value:2,label:'比较不适'},{value:3,label:'一般'},{value:4,label:'轻度不适'},{value:5,label:'无不适'}], required: true },
-    { id: 'f4', text: '您的身体状况是否影响了您的工作或学习？', category: 'functionActive', type: 'rating', min: 1, max: 5, options: [{value:1,label:'严重影响'},{value:2,label:'较大影响'},{value:3,label:'一般'},{value:4,label:'轻度影响'},{value:5,label:'无影响'}], required: true },
-    // 疼痛 (Pain)
-    { id: 'p1', text: '您在过去一周是否经历过背部疼痛？', category: 'pain', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常频繁'},{value:2,label:'经常'},{value:3,label:'有时'},{value:4,label:'很少'},{value:5,label:'无疼痛'}], required: true },
-    { id: 'p2', text: '您的疼痛程度如何？', category: 'pain', type: 'rating', min: 1, max: 5, options: [{value:1,label:'剧烈疼痛'},{value:2,label:'中度疼痛'},{value:3,label:'轻度疼痛'},{value:4,label:'轻微疼痛'},{value:5,label:'无疼痛'}], required: true },
-    // 自我形象 (Self-Image)
-    { id: 's1', text: '您对自己身体外观的满意度如何？', category: 'selfImage', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常不满意'},{value:2,label:'不满意'},{value:3,label:'一般'},{value:4,label:'满意'},{value:5,label:'非常满意'}], required: true },
-    { id: 's2', text: '您是否因为脊柱侧弯而感到自卑或回避社交？', category: 'selfImage', type: 'rating', min: 1, max: 5, options: [{value:1,label:'总是'},{value:2,label:'经常'},{value:3,label:'有时'},{value:4,label:'很少'},{value:5,label:'从不'}], required: true },
-    // 心理健康 (Mental Health)
-    { id: 'm1', text: '您是否感到焦虑或担心自己的病情？', category: 'mentalHealth', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常焦虑'},{value:2,label:'比较焦虑'},{value:3,label:'一般'},{value:4,label:'轻度焦虑'},{value:5,label:'不焦虑'}], required: true },
-    { id: 'm2', text: '您对未来的康复是否充满信心？', category: 'mentalHealth', type: 'rating', min: 1, max: 5, options: [{value:1,label:'完全没有'},{value:2,label:'不太有'},{value:3,label:'一般'},{value:4,label:'比较有'},{value:5,label:'非常有'}], required: true },
-    // 满意度 (Satisfaction)
-    { id: 'sat1', text: '您对目前接受的康复治疗效果是否满意？', category: 'satisfaction', type: 'rating', min: 1, max: 5, options: [{value:1,label:'非常不满意'},{value:2,label:'不满意'},{value:3,label:'一般'},{value:4,label:'满意'},{value:5,label:'非常满意'}], required: true },
-    { id: 'sat2', text: '您是否愿意向其他患者推荐当前的治疗方案？', category: 'satisfaction', type: 'rating', min: 1, max: 5, options: [{value:1,label:'完全不愿意'},{value:2,label:'不太愿意'},{value:3,label:'一般'},{value:4,label:'比较愿意'},{value:5,label:'非常愿意'}], required: true },
+    { id: 'function_1', text: '日常走路、上下楼或久坐后，身体活动是否受限？', category: 'functionActive', type: 'rating', options: fivePoint, required: true },
+    { id: 'function_2', text: '学习、家务或外出活动是否因为背部问题受到影响？', category: 'functionActive', type: 'rating', options: fivePoint, required: true },
+    { id: 'pain_1', text: '过去一周背部或腰部疼痛的频率如何？', category: 'pain', type: 'rating', options: fivePoint, required: true },
+    { id: 'pain_2', text: '疼痛对睡眠或休息的影响程度如何？', category: 'pain', type: 'rating', options: fivePoint, required: true },
+    { id: 'self_1', text: '孩子对自己体态或外观的在意程度如何？', category: 'selfImage', type: 'rating', options: fivePoint, required: true },
+    { id: 'self_2', text: '孩子是否会因为体态问题回避运动、拍照或社交？', category: 'selfImage', type: 'rating', options: fivePoint, required: true },
+    { id: 'mental_1', text: '孩子是否因为身体情况感到担心、焦虑或沮丧？', category: 'mentalHealth', type: 'rating', options: fivePoint, required: true },
+    { id: 'mental_2', text: '孩子对继续康复训练的信心如何？', category: 'mentalHealth', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'satisfaction_1', text: '家长对当前康复训练安排的满意度如何？', category: 'satisfaction', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'satisfaction_2', text: '目前的训练是否容易在家庭中坚持执行？', category: 'satisfaction', type: 'rating', options: agreementFivePoint, required: true },
   ],
 };
 
-/** 居家康复周反馈表定义 */
+export const ODI_SCALE: ScaleDefinition = {
+  id: 'ODI',
+  name: 'ODI 功能障碍指数',
+  description: '用于了解腰背疼痛对日常生活、移动和自理能力的影响。',
+  adminLevel: 'parent',
+  type: 'standard',
+  estimatedMinutes: 4,
+  questions: [
+    { id: 'odi_pain', text: '当前腰背疼痛对孩子活动的影响程度如何？', category: 'pain', type: 'rating', options: fivePoint, required: true },
+    { id: 'odi_self_care', text: '洗漱、穿衣等自理活动是否受到影响？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'odi_lift', text: '弯腰、拿书包或搬轻物时是否困难？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'odi_walk', text: '步行、站立或上下楼是否受到限制？', category: 'functionActive', type: 'rating', options: fivePoint, required: true },
+    { id: 'odi_mood', text: '疼痛是否影响孩子的情绪和参与意愿？', category: 'mentalHealth', type: 'rating', options: fivePoint, required: true },
+  ],
+};
+
+export const VAS_SCALE: ScaleDefinition = {
+  id: 'VAS',
+  name: 'VAS 疼痛视觉模拟评分',
+  description: '快速记录当前主观疼痛强度，0 表示无痛，10 表示最严重疼痛。',
+  adminLevel: 'parent',
+  type: 'standard',
+  estimatedMinutes: 1,
+  questions: [
+    {
+      id: 'vas_pain',
+      text: '请按孩子当前疼痛程度选择一个分值。',
+      category: 'pain',
+      type: 'rating',
+      options: Array.from({ length: 11 }, (_, value) => ({
+        value,
+        label: value === 0 ? '0 无痛' : value === 10 ? '10 最严重疼痛' : `${value} 分`,
+      })),
+      required: true,
+    },
+  ],
+};
+
+export const MBI_SCALE: ScaleDefinition = {
+  id: 'MBI',
+  name: 'MBI 改良 Barthel 指数',
+  description: '用于了解日常生活活动能力和自理程度。',
+  adminLevel: 'parent_adapted',
+  type: 'standard',
+  estimatedMinutes: 5,
+  questions: [
+    { id: 'mbi_eating', text: '进食是否可以独立完成？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mbi_dressing', text: '穿衣、洗漱和个人卫生是否可以独立完成？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mbi_toilet', text: '如厕和洗澡是否需要他人帮助？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mbi_transfer', text: '床椅转移、坐起或站起是否安全稳定？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mbi_walk', text: '平地步行和上下楼是否可以完成？', category: 'functionActive', type: 'rating', options: agreementFivePoint, required: true },
+  ],
+};
+
+export const BERG_SCALE: ScaleDefinition = {
+  id: 'Berg',
+  name: 'Berg 平衡量表',
+  description: '用于了解静态和动态平衡能力，辅助康复师判断跌倒风险和训练进展。',
+  adminLevel: 'clinician_only',
+  type: 'standard',
+  estimatedMinutes: 5,
+  questions: [
+    { id: 'berg_stand', text: '无支撑站立时是否稳定？', category: 'balance', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'berg_sit_stand', text: '从坐位到站立、再坐下时是否平稳？', category: 'balance', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'berg_reach', text: '站立时向前伸手或轻微转身是否稳定？', category: 'balance', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'berg_turn', text: '转身、改变方向或跨过小障碍时是否安全？', category: 'balance', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'berg_single_leg', text: '单脚站立或窄基底站立是否容易失衡？', category: 'balance', type: 'rating', options: fivePoint, required: true },
+  ],
+};
+
+export const MMT_SCALE: ScaleDefinition = {
+  id: 'MMT',
+  name: 'MMT 徒手肌力检查',
+  description: '用于家庭侧粗略记录核心、上下肢主要肌群的抗重力和抗阻表现。',
+  adminLevel: 'clinician_only',
+  type: 'standard',
+  estimatedMinutes: 4,
+  questions: [
+    { id: 'mmt_core', text: '核心和躯干控制力量如何？', category: 'strength', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mmt_upper', text: '上肢抬举、支撑或抓握力量如何？', category: 'strength', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mmt_hip', text: '髋部和大腿发力是否稳定？', category: 'strength', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mmt_knee', text: '膝关节伸直、蹲起或站立发力是否困难？', category: 'strength', type: 'rating', options: agreementFivePoint, required: true },
+    { id: 'mmt_ankle', text: '踝足控制和脚尖/脚跟支撑能力如何？', category: 'strength', type: 'rating', options: agreementFivePoint, required: true },
+  ],
+};
+
+const masOptions = [
+  { value: 0, label: '0 级：无肌张力增加' },
+  { value: 1, label: '1 级：轻微增加，活动末端阻力' },
+  { value: 1.5, label: '1+ 级：轻微增加，后半程阻力' },
+  { value: 2, label: '2 级：明显增加，但活动较容易' },
+  { value: 3, label: '3 级：显著增加，被动活动困难' },
+  { value: 4, label: '4 级：僵直，难以被动活动' },
+];
+
+export const MAS_SCALE: ScaleDefinition = {
+  id: 'MAS',
+  name: 'MAS 改良 Ashworth 痉挛量表',
+  description: '用于记录肌张力或痉挛表现。0 分代表无肌张力增加，分值越高代表张力越明显。',
+  adminLevel: 'clinician_only',
+  type: 'standard',
+  estimatedMinutes: 3,
+  questions: [
+    { id: 'mas_upper_left', text: '左上肢被动活动时的肌张力表现如何？', category: 'tone', type: 'rating', options: masOptions, required: true },
+    { id: 'mas_upper_right', text: '右上肢被动活动时的肌张力表现如何？', category: 'tone', type: 'rating', options: masOptions, required: true },
+    { id: 'mas_lower_left', text: '左下肢被动活动时的肌张力表现如何？', category: 'tone', type: 'rating', options: masOptions, required: true },
+    { id: 'mas_lower_right', text: '右下肢被动活动时的肌张力表现如何？', category: 'tone', type: 'rating', options: masOptions, required: true },
+  ],
+};
+
+export const HAM_A_SCALE: ScaleDefinition = {
+  id: 'HAM-A',
+  name: '汉密尔顿焦虑量表 (HAM-A)',
+  description: '帮康复师了解孩子最近的情绪、睡眠和身体感受，这样咱们才能更好地判断训练节奏是不是需要调整～',
+  adminLevel: 'parent_adapted',
+  type: 'standard',
+  estimatedMinutes: 5,
+  questions: [
+    { id: 'hama_mood', text: '孩子最近一周是否感到焦虑、紧张、担忧或预感有不幸的事情要发生？', category: 'mentalHealth', type: 'rating', options: fivePoint, required: true },
+    { id: 'hama_tension', text: '孩子最近一周是否有身体紧张感（如肌肉紧绷、坐立不安、易疲劳、易受惊吓）？', category: 'mentalHealth', type: 'rating', options: fivePoint, required: true },
+    { id: 'hama_fears', text: '孩子最近一周是否有莫名的恐惧感（如害怕独处、害怕陌生人、害怕去某些场所）？', category: 'mentalHealth', type: 'rating', options: fivePoint, required: true },
+    { id: 'hama_sleep', text: '孩子最近一周的睡眠质量如何（入睡困难、睡眠不深、易醒或早醒）？', category: 'functionActive', type: 'rating', options: fivePoint, required: true },
+    { id: 'hama_somatic', text: '孩子最近一周是否出现与焦虑相关的身体不适（如头痛、肌肉酸痛、心慌胸闷、胃部不适等）？', category: 'pain', type: 'rating', options: fivePoint, required: true },
+  ],
+};
+
 export const HOME_WEEKLY_FEEDBACK_SCALE: ScaleDefinition = {
   id: 'HOME_WEEKLY_FEEDBACK_V1',
   name: '居家康复训练周反馈表',
-  description: '记录本周康复训练执行情况，帮助康复师调整方案',
+  description: '记录本周康复训练执行情况，帮助康复师调整后续安排。',
+  adminLevel: 'parent',
   type: 'custom',
   estimatedMinutes: 3,
   questions: [
@@ -170,60 +295,126 @@ export const HOME_WEEKLY_FEEDBACK_SCALE: ScaleDefinition = {
     { id: 'pain_status', text: '是否有异常疼痛或不适？', category: 'pain', type: 'text', required: true },
     { id: 'difficulties', text: '训练过程中遇到什么困难？', category: 'difficulty', type: 'multiline', required: false },
     { id: 'improvements', text: '本周有哪些改善或进步？', category: 'improvement', type: 'multiline', required: false },
-    { id: 'questions', text: '您有什么问题想咨询康复师？', category: 'question', type: 'multiline', required: false },
+    { id: 'questions', text: '有什么问题想咨询康复师？', category: 'question', type: 'multiline', required: false },
   ],
 };
 
-/** 量表定义映射 */
-export const SCALE_DEFINITIONS: Record<string, ScaleDefinition> = {
+export const SCALE_DEFINITIONS: Record<SupportedScaleId, ScaleDefinition> = {
   'SRS-22': SRS22_SCALE,
-  'HOME_WEEKLY_FEEDBACK_V1': HOME_WEEKLY_FEEDBACK_SCALE,
+  ODI: ODI_SCALE,
+  VAS: VAS_SCALE,
+  MBI: MBI_SCALE,
+  Berg: BERG_SCALE,
+  MMT: MMT_SCALE,
+  MAS: MAS_SCALE,
+  'HAM-A': HAM_A_SCALE,
+  HOME_WEEKLY_FEEDBACK_V1: HOME_WEEKLY_FEEDBACK_SCALE,
 };
 
-/**
- * 根据 scale_id 获取量表定义
- */
 export function getScaleDefinition(scaleId: string): ScaleDefinition | undefined {
-  return SCALE_DEFINITIONS[scaleId];
+  return SCALE_DEFINITIONS[scaleId as SupportedScaleId];
 }
 
-/**
- * 计算 SRS-22 量表得分
- */
-export function calculateSRS22Score(answers: Record<string, number>): {
+export function getScaleCategoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    functionActive: '功能活动',
+    function: '功能活动',
+    pain: '疼痛',
+    selfImage: '身体形象',
+    mentalHealth: '心理状态',
+    satisfaction: '满意度',
+    balance: '平衡',
+    strength: '肌力',
+    tone: '肌张力',
+    training: '训练情况',
+    difficulty: '困难',
+    improvement: '改善',
+    question: '问题',
+    other: '其他',
+  };
+  return labels[category] || category;
+}
+
+type DimensionKey = 'functionActive' | 'pain' | 'selfImage' | 'mentalHealth' | 'satisfaction';
+
+const CATEGORY_TO_DIMENSION: Record<string, DimensionKey> = {
+  functionActive: 'functionActive',
+  function: 'functionActive',
+  adl: 'functionActive',
+  balance: 'functionActive',
+  strength: 'functionActive',
+  tone: 'functionActive',
+  pain: 'pain',
+  selfImage: 'selfImage',
+  mentalHealth: 'mentalHealth',
+  satisfaction: 'satisfaction',
+};
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function average(values: number[], fallback: number): number {
+  if (values.length === 0) return fallback;
+  return round2(values.reduce((sum, value) => sum + value, 0) / values.length);
+}
+
+function numericOptions(question: ScaleQuestion): number[] {
+  return (question.options || [])
+    .map((option) => Number(option.value))
+    .filter((value) => Number.isFinite(value));
+}
+
+export function calculateScaleScore(
+  definition: ScaleDefinition,
+  answers: Record<string, number | string>,
+): {
   totalScore: number;
   maxScore: number;
   percentageScore: number;
-  dimensions: Record<string, number>;
+  dimensions: Record<DimensionKey, number>;
 } {
-  const dimensionMap: Record<string, string[]> = {
-    functionActive: ['f1', 'f2', 'f3', 'f4'],
-    pain: ['p1', 'p2'],
-    selfImage: ['s1', 's2'],
-    mentalHealth: ['m1', 'm2'],
-    satisfaction: ['sat1', 'sat2'],
+  const buckets: Record<DimensionKey, number[]> = {
+    functionActive: [],
+    pain: [],
+    selfImage: [],
+    mentalHealth: [],
+    satisfaction: [],
   };
 
-  const dimensions: Record<string, number> = {};
   let totalScore = 0;
-  let totalQuestions = 0;
+  let maxScore = 0;
 
-  for (const [dim, qids] of Object.entries(dimensionMap)) {
-    let dimScore = 0;
-    let dimCount = 0;
-    for (const qid of qids) {
-      if (answers[qid] !== undefined) {
-        dimScore += answers[qid];
-        dimCount++;
-      }
-    }
-    dimensions[dim] = dimCount > 0 ? parseFloat((dimScore / dimCount).toFixed(2)) : 0;
-    totalScore += dimScore;
-    totalQuestions += dimCount;
+  for (const question of definition.questions) {
+    if (question.type !== 'rating' && question.type !== 'choice') continue;
+
+    const selected = Number(answers[question.id]);
+    if (!Number.isFinite(selected)) continue;
+
+    const options = numericOptions(question);
+    const questionMax = options.length > 0 ? Math.max(...options) : question.max || 5;
+    maxScore += questionMax;
+    totalScore += selected;
+
+    const dimension = CATEGORY_TO_DIMENSION[question.category || 'functionActive'] || 'functionActive';
+    buckets[dimension].push(selected);
   }
 
-  const maxScore = totalQuestions * 5;
-  const percentageScore = maxScore > 0 ? parseFloat(((totalScore / maxScore) * 100).toFixed(2)) : 0;
+  const safeMaxScore = maxScore > 0 ? maxScore : 1;
+  return {
+    totalScore: round2(totalScore),
+    maxScore: round2(safeMaxScore),
+    percentageScore: round2((totalScore / safeMaxScore) * 100),
+    dimensions: {
+      functionActive: average(buckets.functionActive, 5),
+      pain: average(buckets.pain, 5),
+      selfImage: average(buckets.selfImage, 5),
+      mentalHealth: average(buckets.mentalHealth, 5),
+      satisfaction: average(buckets.satisfaction, 5),
+    },
+  };
+}
 
-  return { totalScore, maxScore, percentageScore, dimensions };
+export function calculateSRS22Score(answers: Record<string, number>) {
+  return calculateScaleScore(SRS22_SCALE, answers);
 }

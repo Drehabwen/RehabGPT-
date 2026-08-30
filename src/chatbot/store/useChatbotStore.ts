@@ -15,11 +15,13 @@ interface PatientMeta {
   age?: number | null;
   sex?: 'male' | 'female' | string | null;
   sessionId?: string | null;
+  patientCode?: string | null;
   answers?: Answers;
 }
 
 interface ChatbotState {
   patientId: string;
+  patientCode: string;
   patientName: string;
   answers: Answers;
   riskResult: RiskResult | null;
@@ -39,6 +41,7 @@ export const useChatbotStore = create<ChatbotState>()(
     (set) => ({
       // ── 初始状态 ──
       patientId: '',
+      patientCode: '',
       patientName: '',
       answers: {},
       riskResult: null,
@@ -51,6 +54,7 @@ export const useChatbotStore = create<ChatbotState>()(
 
         set({
           patientId: id,
+          patientCode: meta?.patientCode || '',
           patientName: name,
           answers: {
             ...(meta?.answers || {}),
@@ -78,6 +82,7 @@ export const useChatbotStore = create<ChatbotState>()(
       name: 'chatbot-state',
       partialize: (state) => ({
         patientId: state.patientId,
+        patientCode: state.patientCode,
         patientName: state.patientName,
       }),
       version: 1,

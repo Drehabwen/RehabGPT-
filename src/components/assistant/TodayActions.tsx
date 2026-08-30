@@ -1,14 +1,9 @@
-/**
- * TodayActions — 今天可以做什么
- *
- * 聚焦康复师处方的训练执行。训练卡片数据来源：GET /api/integration/plan/pending
- */
-
 import React from 'react';
-import { ClipboardCheck, TrendingUp, Dumbbell } from 'lucide-react';
+import { ClipboardCheck, Dumbbell, TrendingUp } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { Button } from '../ui/Button';
 import type { TreatmentPlan } from '../../pages/hooks/useTreatmentPlan';
+import { getParentPlanExplanation } from '../../utils/parentPlanExplanation';
 
 export interface TodayActionsProps {
   childName?: string;
@@ -18,19 +13,19 @@ export interface TodayActionsProps {
 }
 
 export const TodayActions: React.FC<TodayActionsProps> = ({
-  childName = '孩子',
   treatmentPlan,
   onViewTraining,
   onRecordChange,
 }) => {
-  // 训练卡片动态内容
+  const parentPlan = treatmentPlan ? getParentPlanExplanation(treatmentPlan) : null;
+
   const trainingTitle = treatmentPlan
-    ? '今日训练计划'
+    ? parentPlan?.parent_title || '今日训练计划'
     : '等待训练处方';
   const trainingDesc = treatmentPlan
-    ? `康复师 ${treatmentPlan.therapist_name || ''} 已为孩子制定训练计划`
+    ? `${parentPlan?.today_focus || `康复师${treatmentPlan.therapist_name || ''} 已为孩子制定训练计划`} 预计 ${parentPlan?.estimated_minutes || 10} 分钟。`
     : '康复师正在为孩子制定个性化训练计划';
-  const trainingBtn = treatmentPlan ? '查看训练' : '查看详情';
+  const trainingBtn = treatmentPlan ? '查看家长版说明' : '查看详情';
 
   const actions = [
     {
@@ -59,11 +54,11 @@ export const TodayActions: React.FC<TodayActionsProps> = ({
 
   return (
     <div className="w-full">
-      <h2 className="text-base font-extrabold text-[var(--text-primary)] mb-4 flex items-center gap-2 select-none">
-        <span className="w-1.5 h-4.5 rounded-full bg-[var(--color-primary)] inline-block" />
+      <h2 className="mb-4 flex items-center gap-2 text-base font-extrabold text-[var(--text-primary)] select-none">
+        <span className="inline-block h-4.5 w-1.5 rounded-full bg-[var(--color-primary)]" />
         今天可以做什么
       </h2>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         {actions.map((action) => {
           const Icon = action.icon;
           return (
@@ -73,18 +68,16 @@ export const TodayActions: React.FC<TodayActionsProps> = ({
               padding="lg"
               radius="3xl"
               onClick={action.onClick}
-              className={`${action.bgColor} flex flex-col justify-between items-start min-h-[170px] transition-all duration-300 hover:translate-y-[-2px]`}
+              className={`${action.bgColor} flex min-h-[170px] flex-col items-start justify-between transition-all duration-300 hover:translate-y-[-2px]`}
             >
               <div className="w-full">
-                {/* 图标 */}
-                <div className={`w-9 h-9 rounded-[var(--radius-lg)] ${action.iconColor} flex items-center justify-center shadow-inner mb-3`}>
-                  <Icon className="w-4.5 h-4.5" />
+                <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-[var(--radius-lg)] ${action.iconColor} shadow-inner`}>
+                  <Icon className="h-4.5 w-4.5" />
                 </div>
-                {/* 标题 & 说明 */}
-                <h3 className="text-xs font-extrabold text-[var(--text-primary)] tracking-wide mb-1.5 leading-tight">
+                <h3 className="mb-1.5 text-xs font-extrabold leading-tight tracking-wide text-[var(--text-primary)]">
                   {action.title}
                 </h3>
-                <p className="text-[10px] text-[var(--text-secondary)] font-medium leading-relaxed mb-4">
+                <p className="mb-4 line-clamp-3 text-[10px] font-medium leading-relaxed text-[var(--text-secondary)]">
                   {action.desc}
                 </p>
               </div>

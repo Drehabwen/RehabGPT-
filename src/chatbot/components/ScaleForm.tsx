@@ -10,7 +10,8 @@ import React, { useState, useMemo } from 'react';
 import { ArrowLeft, Send, Clock, AlertCircle, CheckCircle } from 'lucide-react';
 import {
   getScaleDefinition,
-  calculateSRS22Score,
+  calculateScaleScore,
+  getScaleCategoryLabel,
   type ScaleDefinition,
   type ScaleQuestion,
   type ScaleData,
@@ -91,11 +92,11 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
           questionText: q.text,
           category: q.category,
           score: numVal,
-          answerText: q.options?.find((o) => o.value === numVal)?.label || String(val),
+          answerText: q.options?.find((o) => String(o.value) === String(val))?.label || String(val),
         };
       });
 
-      const scoreResult = calculateSRS22Score(numericAnswers);
+      const scoreResult = calculateScaleScore(definition, numericAnswers);
 
       scaleData = {
         scaleId: definition.id,
@@ -151,6 +152,13 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
         </div>
         <h2 className="text-lg font-semibold text-slate-800">{definition.name}</h2>
         <p className="text-sm text-slate-500 mt-1">{definition.description}</p>
+        <p className="text-xs text-slate-400 mt-1.5 italic">
+          {definition.adminLevel === 'parent'
+            ? '请您根据孩子近期的实际情况如实填写即可～'
+            : definition.adminLevel === 'parent_adapted'
+              ? '以下问题已经过通俗化处理，请您根据对孩子的观察填写～'
+              : '请根据实际情况填写～'}
+        </p>
         <div className="flex items-center gap-1 mt-2 text-xs text-slate-400">
           <Clock className="w-3.5 h-3.5" />
           预计 {definition.estimatedMinutes} 分钟
@@ -259,6 +267,8 @@ export const ScaleForm: React.FC<ScaleFormProps> = ({ task, onComplete, onCancel
 // ── 辅助函数 ──
 
 function getCategoryLabel(category: string): string {
+  return getScaleCategoryLabel(category);
+
   const labels: Record<string, string> = {
     functionActive: '功能活动',
     pain: '疼痛',

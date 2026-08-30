@@ -8,12 +8,12 @@
  * Configure via environment variables:
  * - DEEPSEEK_API_KEY  (required)
  * - DEEPSEEK_BASE_URL (default: https://api.deepseek.com)
- * - DEEPSEEK_MODEL    (default: deepseek-chat)
+ * - DEEPSEEK_MODEL    (default: deepseek-v4-flash)
  */
 
 const BASE_URL = process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com';
 const API_KEY = process.env.DEEPSEEK_API_KEY || '';
-const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-chat';
+const MODEL = process.env.DEEPSEEK_MODEL || 'deepseek-v4-flash';
 
 export interface LLMMessage {
   role: 'system' | 'user' | 'assistant';

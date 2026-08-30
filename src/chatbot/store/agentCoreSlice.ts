@@ -223,7 +223,7 @@ export function createAgentCoreSlice(
             scalePayload: {
               taskId: latestScale.task_id,
               sessionId: latestScale.session_id,
-              scaleId: latestScale.scale_id as 'SRS-22' | 'ODI' | 'VAS',
+              scaleId: latestScale.scale_id,
             }
           };
         }

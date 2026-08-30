@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ClipboardList, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { useScaleStore } from '../chatbot/store/useScaleStore';
@@ -18,6 +19,8 @@ type TabType = 'pending' | 'completed';
 export const ScalesPage: React.FC = () => {
   const patientId = useChatbotStore((s) => s.patientId);
   const patientName = useChatbotStore((s) => s.patientName);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const taskIdFromQuery = searchParams.get('task');
 
   const pendingScales = useScaleStore((s) => s.pendingScales);
   const completedScales = useScaleStore((s) => s.completedScales);
@@ -34,7 +37,16 @@ export const ScalesPage: React.FC = () => {
     if (patientId) {
       fetchPendingScales(patientId);
     }
-  }, [patientId]);
+  }, [patientId, fetchPendingScales]);
+
+  useEffect(() => {
+    if (!taskIdFromQuery || selectedTask) return;
+    const task = pendingScales.find((scale) => scale.task_id === taskIdFromQuery);
+    if (!task) return;
+
+    setSelectedTask(task);
+    setSearchParams({}, { replace: true });
+  }, [pendingScales, selectedTask, setSearchParams, taskIdFromQuery]);
 
   // 如果正在填写某个量表 — 隐藏底部导航
   if (selectedTask) {

@@ -13,6 +13,7 @@ import { useTrackingStore } from '../tracking/store/useTrackingStore';
 import { useChatbotStore } from '../chatbot/store/useChatbotStore';
 import { AppLayout } from '../chatbot/components/AppLayout';
 import { useTreatmentPlan } from './hooks/useTreatmentPlan';
+import { ParentPlanGuide } from '../components/assistant/ParentPlanGuide';
 
 type TabType = 'prescription' | 'daily' | 'dashboard';
 
@@ -66,23 +67,7 @@ const TreatmentPrescription: React.FC = () => {
         </div>
       </div>
 
-      {/* 处方内容 — Markdown 渲染 */}
-      <div className="rounded-2xl border border-[var(--border-light)] bg-white/80 p-5 shadow-sm">
-        <div
-          className="prose prose-sm max-w-none text-[var(--text-primary)] text-sm leading-relaxed whitespace-pre-wrap"
-          dangerouslySetInnerHTML={{
-            __html: latestPlan.plan_content
-              .replace(/^### (.+)$/gm, '<h3 class="text-base font-extrabold mt-4 mb-2 text-[var(--text-primary)]">$1</h3>')
-              .replace(/^## (.+)$/gm, '<h2 class="text-lg font-extrabold mt-5 mb-3 text-[var(--text-primary)]">$1</h2>')
-              .replace(/^# (.+)$/gm, '<h1 class="text-xl font-extrabold mt-6 mb-3 text-[var(--text-primary)]">$1</h1>')
-              .replace(/^- (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1</li>')
-              .replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 text-[var(--text-secondary)]">$1. $2</li>')
-              .replace(/\*\*(.+?)\*\*/g, '<strong class="font-extrabold text-[var(--text-primary)]">$1</strong>')
-              .replace(/\n\n/g, '<br/><br/>')
-              .replace(/\n/g, '<br/>'),
-          }}
-        />
-      </div>
+      <ParentPlanGuide plan={latestPlan} />
     </div>
   );
 };

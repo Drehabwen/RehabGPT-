@@ -87,7 +87,7 @@ npm install
 ```env
 DEEPSEEK_API_KEY=sk-your-key-here
 DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_MODEL=deepseek-v4-flash
 REHAB_API_BASE=http://localhost:8000
 ```
 

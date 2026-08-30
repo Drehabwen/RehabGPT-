@@ -4,14 +4,24 @@
  * 2分钟完成，包含：疼痛、训练、支具、异常症状、情绪睡眠
  */
 
-import React, { useState } from 'react';
-import { Activity, Heart, Shield, AlertTriangle, Smile, Moon, Send } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Activity, Heart, Shield, AlertTriangle, Smile, Moon, Send, RefreshCw } from 'lucide-react';
 import { useTrackingStore } from '../store/useTrackingStore';
 import { PAIN_LOCATIONS, PAIN_TRIGGERS, EXERCISE_TYPES, ABNORMAL_SYMPTOMS, SKIN_ISSUES } from '../types';
 
 export const DailyTrackingForm: React.FC = () => {
   const submitDaily = useTrackingStore((s) => s.submitDaily);
+  const retrySync = useTrackingStore((s) => s.retrySync);
+  const syncErrors = useTrackingStore((s) => s.syncErrors);
+  const loadServerHistory = useTrackingStore((s) => s.loadServerHistory);
   const todayRecord = useTrackingStore((s) => s.getTodayRecord());
+  const today = new Date().toISOString().split('T')[0];
+  const todayError = syncErrors[today];
+
+  // 挂载时从服务器拉取历史（合并跨设备数据）
+  useEffect(() => {
+    loadServerHistory();
+  }, []);
 
   const [step, setStep] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -55,10 +65,8 @@ export const DailyTrackingForm: React.FC = () => {
 
   const handleSubmit = async () => {
     setIsSubmitting(true);
-    
-    const today = new Date().toISOString().split('T')[0];
-    
-    submitDaily({
+
+    await submitDaily({
       date: today,
       pain: {
         id: '',
@@ -96,7 +104,7 @@ export const DailyTrackingForm: React.FC = () => {
     setIsSubmitting(false);
   };
 
-  // 如果今天已提交，显示完成状态
+  // 如果今天已提交，显示完成状态（含同步状态）
   if (todayRecord) {
     return (
       <div className="bg-emerald-50 rounded-2xl p-6 text-center">
@@ -108,6 +116,31 @@ export const DailyTrackingForm: React.FC = () => {
         <div className="mt-4 text-xs text-emerald-500">
           提交时间：{new Date(todayRecord.createdAt).toLocaleString('zh-CN')}
         </div>
+
+        {/* 同步状态 */}
+        {todayError ? (
+          <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl text-left">
+            <div className="flex items-center gap-2 text-amber-700 text-sm font-medium mb-1">
+              <AlertTriangle size={14} />
+              同步到服务器失败
+            </div>
+            <p className="text-xs text-amber-600 mb-2">{todayError}</p>
+            <button
+              onClick={async () => {
+                try { await retrySync(todayRecord.id); } catch { /* handled in store */ }
+              }}
+              className="flex items-center gap-1 px-3 py-1.5 bg-amber-100 text-amber-700 rounded-lg text-xs font-medium hover:bg-amber-200 transition-colors"
+            >
+              <RefreshCw size={12} />
+              重试同步
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center justify-center gap-1.5 text-xs text-emerald-500">
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            已同步到云端
+          </div>
+        )}
       </div>
     );
   }
